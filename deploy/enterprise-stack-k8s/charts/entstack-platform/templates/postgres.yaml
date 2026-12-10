@@ -1,0 +1,66 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: entstack-postgres
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  clusterIP: None
+  selector: {{- include "entstack.selector" "postgres" | nindent 4 }}
+  ports:
+    - name: postgres
+      port: 5432
+---
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: entstack-postgres
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  serviceName: entstack-postgres
+  replicas: 1
+  selector:
+    matchLabels: {{- include "entstack.selector" "postgres" | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "entstack.selector" "postgres" | nindent 8 }}
+    spec:
+      containers:
+        - name: postgres
+          image: {{ .Values.images.postgres }}
+          args: ["postgres", "-c", "shared_buffers={{ .Values.postgres.sharedBuffers }}", "-c", "max_connections={{ .Values.postgres.maxConnections }}"]
+          env:
+            - { name: POSTGRES_USER, value: postgres }
+            - { name: POSTGRES_DB, value: postgres }
+            - { name: PGDATA, value: /var/lib/postgresql/data/pgdata }
+            {{- include "entstack.secretEnv" (dict "name" "POSTGRES_PASSWORD" "secret" .Values.secretName) | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "N8N_DB_PASSWORD" "secret" .Values.secretName) | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "AGD_DB_PASSWORD" "secret" .Values.secretName) | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "INFISICAL_DB_PASSWORD" "secret" .Values.secretName) | nindent 12 }}
+          ports:
+            - { name: postgres, containerPort: 5432 }
+          volumeMounts:
+            - { name: data, mountPath: /var/lib/postgresql/data }
+            - { name: init, mountPath: /docker-entrypoint-initdb.d, readOnly: true }
+          readinessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres"] }
+            periodSeconds: 5
+          livenessProbe:
+            exec: { command: ["pg_isready", "-U", "postgres"] }
+            periodSeconds: 20
+          resources: {{- toYaml .Values.postgres.resources | nindent 12 }}
+      volumes:
+        - name: init
+          configMap:
+            name: entstack-postgres-init
+            defaultMode: 0755
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+      spec:
+        accessModes: [ReadWriteOnce]
+        {{- with .Values.postgres.storageClass }}
+        storageClassName: {{ . }}
+        {{- end }}
+        resources:
+          requests:
+            storage: {{ .Values.postgres.storage }}

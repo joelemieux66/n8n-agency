@@ -1,0 +1,39 @@
+{
+  "id": "my-module",
+  "name": "My Module",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "One sentence on what this module does. Rename the directory and this id together.",
+  "author": "Your team",
+  "license": "MIT",
+  "routes_prefix": "/api/my-module",
+  "capabilities": {
+    "network": { "enabled": false, "hosts": [] },
+    "filesystem": { "write_paths": [] },
+    "subprocess": false,
+    "env": [],
+    "host": {
+      "http": {
+        "enabled": true,
+        "endpoints": [
+          {
+            "id": "upstream",
+            "base_url": "https://api.example.com/v1",
+            "auth": { "type": "header", "header": "Authorization", "secret_ref": "MY_MODULE_TOKEN", "format": "Bearer {value}" },
+            "methods": ["GET"],
+            "verify_tls": true
+          }
+        ]
+      }
+    }
+  },
+  "secrets_required": [
+    { "key": "MY_MODULE_TOKEN", "description": "API token for the upstream service.", "required": false }
+  ],
+  "frontend": {
+    "nav": { "label": "My Module", "icon": "box", "view": "index.html" }
+  },
+  "routes": [
+    { "pattern": "/api/my-module/settings", "methods": ["POST"], "min_role": "operator" }
+  ]
+}

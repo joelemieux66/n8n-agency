@@ -1,0 +1,10 @@
+{
+  "id": "n8n_vault",
+  "name": "n8n External Secrets",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Configure External Secrets provider connections on licensed n8n instances over the session transport.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/n8n/secret-providers",
+  "builtin": true
+}

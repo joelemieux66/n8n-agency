@@ -1,0 +1,10 @@
+{
+  "id": "backups",
+  "name": "Backups",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Scheduled per-instance workflow backups with retention and an optional S3-compatible offsite copy.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/backups",
+  "builtin": true
+}

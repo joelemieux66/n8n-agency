@@ -1,0 +1,13 @@
+{
+  "id": "queues",
+  "name": "Workers",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Queue depth, worker readiness and Redis health for queue-mode n8n instances.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/queues",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Workers", "icon": "layers", "view": "queues" }
+  }
+}

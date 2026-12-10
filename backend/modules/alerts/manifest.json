@@ -1,0 +1,10 @@
+{
+  "id": "alerts",
+  "name": "Alerts",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Alerts with a lifecycle, routed to owners, watches and the catch-all, delivered to Slack, Discord and signed webhooks with a per-delivery record.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/alerts",
+  "builtin": true
+}

@@ -1,0 +1,104 @@
+{
+ "schema_version": "1.2.1",
+ "generated_at": "2026-10-01T00:08:50+00:00",
+ "last_modified": "2026-09-29T00:07:52+00:00",
+ "result": {
+  "name": "openai-api-models",
+  "aliases": [
+   "openai"
+  ],
+  "label": "OpenAI API Models",
+  "category": "service",
+  "tags": [
+   "llm",
+   "service"
+  ],
+  "versionCommand": null,
+  "identifiers": [],
+  "labels": {
+   "eoas": "Active support",
+   "discontinued": null,
+   "eol": "Deprecated support",
+   "eoes": null
+  },
+  "links": {
+   "icon": "https://cdn.jsdelivr.net/npm/simple-icons/icons/openai.svg",
+   "html": "https://endoflife.date/openai-api-models",
+   "releasePolicy": "https://developers.openai.com/api/docs/deprecations"
+  },
+  "releases": [
+   {
+    "name": "gpt-5.6-sol",
+    "codename": null,
+    "label": "GPT-5.6 Sol",
+    "releaseDate": "2026-07-09",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": false,
+    "eoasFrom": null,
+    "isEol": false,
+    "eolFrom": null,
+    "isMaintained": true,
+    "latest": null,
+    "custom": {
+     "aliases": "gpt-5.6-sol",
+     "recommendedReplacement": "N/A"
+    }
+   },
+   {
+    "name": "gpt-4o-mini",
+    "codename": null,
+    "label": "GPT-4o Mini",
+    "releaseDate": "2024-07-18",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": false,
+    "eoasFrom": null,
+    "isEol": false,
+    "eolFrom": null,
+    "isMaintained": true,
+    "latest": null,
+    "custom": {
+     "aliases": "gpt-4o-mini-2024-07-18",
+     "recommendedReplacement": "N/A"
+    }
+   },
+   {
+    "name": "gpt-4o",
+    "codename": null,
+    "label": "GPT-4o",
+    "releaseDate": "2024-05-13",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2026-04-22",
+    "isEol": false,
+    "eolFrom": "2026-10-23",
+    "isMaintained": true,
+    "latest": null,
+    "custom": {
+     "aliases": "gpt-4o-2024-11-20, gpt-4o-2024-08-06, gpt-4o-2024-05-13",
+     "recommendedReplacement": "gpt-5.6-sol"
+    }
+   },
+   {
+    "name": "gpt-4",
+    "codename": null,
+    "label": "GPT-4",
+    "releaseDate": "2023-03-14",
+    "isLts": false,
+    "ltsFrom": null,
+    "isEoas": true,
+    "eoasFrom": "2026-04-22",
+    "isEol": false,
+    "eolFrom": "2026-10-23",
+    "isMaintained": true,
+    "latest": null,
+    "custom": {
+     "aliases": "gpt-4-0613, gpt-4-0314",
+     "recommendedReplacement": "gpt-5.6-sol"
+    }
+   }
+  ]
+ }
+}

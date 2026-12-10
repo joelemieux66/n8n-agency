@@ -1,0 +1,10 @@
+{
+  "id": "telemetry",
+  "name": "Telemetry",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Local usage event log. On by default, written to this install's database only; nothing leaves the server. Set telemetry_enabled to false in config.json to turn it off.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/telemetry",
+  "builtin": true
+}

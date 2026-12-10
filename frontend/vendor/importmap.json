@@ -1,0 +1,29 @@
+{
+  "imports": {
+    "@codemirror/autocomplete": "/vendor/cm/codemirror-autocomplete.js",
+    "@codemirror/commands": "/vendor/cm/codemirror-commands.js",
+    "@codemirror/lang-css": "/vendor/cm/codemirror-lang-css.js",
+    "@codemirror/lang-html": "/vendor/cm/codemirror-lang-html.js",
+    "@codemirror/lang-javascript": "/vendor/cm/codemirror-lang-javascript.js",
+    "@codemirror/lang-markdown": "/vendor/cm/codemirror-lang-markdown.js",
+    "@codemirror/language": "/vendor/cm/codemirror-language.js",
+    "@codemirror/lint": "/vendor/cm/codemirror-lint.js",
+    "@codemirror/search": "/vendor/cm/codemirror-search.js",
+    "@codemirror/state": "/vendor/cm/codemirror-state.js",
+    "@codemirror/streamparser": "/vendor/cm/codemirror-streamparser.js",
+    "@codemirror/view": "/vendor/cm/codemirror-view.js",
+    "@lezer/common": "/vendor/cm/lezer-common.js",
+    "@lezer/css": "/vendor/cm/lezer-css.js",
+    "@lezer/highlight": "/vendor/cm/lezer-highlight.js",
+    "@lezer/html": "/vendor/cm/lezer-html.js",
+    "@lezer/javascript": "/vendor/cm/lezer-javascript.js",
+    "@lezer/lr": "/vendor/cm/lezer-lr.js",
+    "@lezer/markdown": "/vendor/cm/lezer-markdown.js",
+    "@marijn/find-cluster-break": "/vendor/cm/marijn-find-cluster-break.js",
+    "codemirror": "/vendor/cm/codemirror.js",
+    "crelt": "/vendor/cm/crelt.js",
+    "marked": "/vendor/marked/marked.esm.js",
+    "style-mod": "/vendor/cm/style-mod.js",
+    "w3c-keyname": "/vendor/cm/w3c-keyname.js"
+  }
+}

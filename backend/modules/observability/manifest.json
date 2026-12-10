@@ -1,0 +1,14 @@
+{
+  "id": "observability",
+  "name": "Observe",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Embedded OpenTelemetry receiver: ingests n8n OTLP spans, renders per-execution trace waterfalls, prices AI nodes, and flags silent failures. Ingest is off until AGD_OTEL_ENABLED=true.",
+  "author": "AgeniusDesk",
+  "license": "MIT",
+  "routes_prefix": "/api/otel",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Observe", "icon": "eye", "view": "observe" }
+  }
+}

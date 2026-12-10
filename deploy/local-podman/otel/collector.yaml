@@ -1,0 +1,48 @@
+# OTLP in from n8n-lab, batched out to AGD Observe and Jaeger.
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch:
+    timeout: 2s
+    send_batch_size: 512
+  resource:
+    attributes:
+      - key: agd.stack
+        value: local
+        action: upsert
+
+exporters:
+  otlphttp/agd:
+    endpoint: http://agd:3000/api/otel
+    compression: none
+    headers:
+      Authorization: Bearer ${env:AGD_OTEL_TOKEN}
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 60s
+  otlp/jaeger:
+    endpoint: jaeger:4317
+    tls:
+      insecure: true
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    metrics:
+      level: basic
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlphttp/agd, otlp/jaeger, debug]

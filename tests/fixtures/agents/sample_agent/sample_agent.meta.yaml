@@ -1,0 +1,13 @@
+# Sample agent meta — demonstrates the optional budgets: block (S2.4 schema addition).
+# Fields under budgets: override DEFAULT_MAX_TOKENS / DEFAULT_MAX_TOOL_CALLS /
+# DEFAULT_MAX_WALL_CLOCK at contract construction time (§6 path 1).
+# Omit the budgets: block entirely to inherit the module-level constants.
+
+name: Sample Agent
+description: Fixture agent used in S2.4 harness tests.
+version: "1.0.0"
+
+budgets:
+  tokens: 50000        # overrides DEFAULT_MAX_TOKENS (100_000)
+  tool_calls: 25       # overrides DEFAULT_MAX_TOOL_CALLS (50)
+  wall_clock: 600      # overrides DEFAULT_MAX_WALL_CLOCK (1800) — 10 minutes

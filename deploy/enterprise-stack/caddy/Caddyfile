@@ -1,0 +1,37 @@
+{
+	email admin@{$STACK_DOMAIN}
+	# LAN deployment: Caddy's internal CA. Import /data/caddy/pki/authorities/local/root.crt on workstations.
+	local_certs
+}
+
+n8n.{$STACK_DOMAIN} {
+	encode zstd gzip
+	# First-run owner setup is refused here. stack-bootstrap does it on the app network.
+	@setup path /rest/owner/setup*
+	respond @setup 403
+	# Production webhooks go to the webhook processor; everything else to main.
+	@webhooks path /webhook/* /webhook-waiting/*
+	reverse_proxy @webhooks n8n-webhook:5678
+	reverse_proxy n8n-main:5678 {
+		health_uri /healthz
+		health_interval 10s
+	}
+}
+
+agd.{$STACK_DOMAIN} {
+	encode zstd gzip
+	route {
+		# A client cannot assert an identity. An authenticating step (forward_auth) goes after these two lines.
+		request_header -X-Forwarded-User
+		request_header -Cf-Access-Authenticated-User-Email
+		reverse_proxy agd:3000
+	}
+}
+
+vault.{$STACK_DOMAIN} {
+	encode zstd gzip
+	# First-run admin creation is refused here. stack-bootstrap does it on the app network.
+	@setup path /api/v1/admin/signup* /api/v1/admin/bootstrap*
+	respond @setup 403
+	reverse_proxy infisical:8080
+}

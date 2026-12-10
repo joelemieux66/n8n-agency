@@ -1,0 +1,121 @@
+# Local AGD Enterprise on Podman (macOS), attached to the workflow-lab n8n instance.
+# Joins workflow-lab_default so n8n-lab, agd and otel-collector resolve each other by name.
+name: agd-local
+
+services:
+  postgres:
+    image: docker.io/library/postgres:16-alpine
+    restart: unless-stopped
+    networks: [internal]
+    environment:
+      POSTGRES_USER: agd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?run scripts/gen-env.sh}
+      POSTGRES_DB: agd
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agd -d agd"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  agd:
+    # The image runs as uid and gid 10001. A data volume written by an older, root image has to be
+    # handed over once (docs/upgrading.md); AGD_UID=0 and AGD_GID=0 keep the container on root instead.
+    user: "${AGD_UID:-10001}:${AGD_GID:-10001}"
+    build:
+      context: ../..
+      args:
+        TARGETARCH: ${TARGETARCH:-}
+    image: localhost/agdenterprise:local
+    container_name: agd-local
+    restart: unless-stopped
+    # Optional: one host name that should resolve to this machine (a forwarder to a LAN service). Set in .env.
+    extra_hosts:
+      - "${AGD_HOST_ALIAS:-agd-host-alias.invalid}:host-gateway"
+    networks:
+      internal: {}
+      lab:
+        aliases: [agd]
+    environment:
+      # Container name, not the service name: `postgres` also resolves on the lab and bundle networks.
+      DATABASE_URL: postgresql://agd:${POSTGRES_PASSWORD}@agd-local-postgres-1:5432/agd
+      PORT: "3000"
+      AGD_REQUIRE_AUTH: "true"
+      AGD_ADMIN_TOKEN: ${AGD_ADMIN_TOKEN:?run scripts/gen-env.sh}
+      AGD_EDGE_ADMINS: ${AGD_EDGE_USER:-admin@example.com}
+      SECRET_KEY: ${AGD_SECRET_KEY:?run scripts/gen-env.sh}
+      AGD_TLS_VERIFY: "true"
+      AGD_N8N_EVENTS_RETENTION_DAYS: "30"
+      AGD_OTEL_ENABLED: "true"
+      AGD_OTEL_TOKEN: ${AGD_OTEL_TOKEN:?run scripts/gen-env.sh}
+      # Error and message webhooks. The lab n8n posts without a token, so they stay open on this loopback stack.
+      # Set AGD_WEBHOOK_TOKEN here and in n8n, then AGD_OPEN_INGEST=false.
+      AGD_WEBHOOK_TOKEN: ${AGD_WEBHOOK_TOKEN:-}
+      AGD_OPEN_INGEST: ${AGD_OPEN_INGEST:-true}
+      TZ: America/New_York
+      # Optional: the Secrets view's Infisical tab. Values live in .env (scripts/infisical-env.sh), never here.
+      INFISICAL_HOST: ${INFISICAL_HOST:-}
+      INFISICAL_MACHINE_IDENTITY_CLIENT_ID: ${INFISICAL_MACHINE_IDENTITY_CLIENT_ID:-}
+      INFISICAL_MACHINE_IDENTITY_CLIENT_SECRET: ${INFISICAL_MACHINE_IDENTITY_CLIENT_SECRET:-}
+      INFISICAL_PROJECT_ID: ${INFISICAL_PROJECT_ID:-}
+      INFISICAL_ENV: ${INFISICAL_ENV:-prod}
+      INFISICAL_PATH: ${INFISICAL_PATH:-/}
+      # Optional: instances whose model usage is pulled from execution history (names or ids, comma-separated).
+      AGD_LLM_PULL_INSTANCES: ${AGD_LLM_PULL_INSTANCES:-}
+    volumes:
+      - agd-data:/app/data
+      # No Podman socket here. compose.docker-socket.yaml adds it; COMPOSE_FILE in .env decides (README).
+    depends_on:
+      postgres: { condition: service_healthy }
+
+  # Browser entry point, loopback only. Injects X-Forwarded-User so the UI passes AGD_REQUIRE_AUTH.
+  edge:
+    image: docker.io/library/caddy:2.10-alpine
+    container_name: agd-local-edge
+    restart: unless-stopped
+    networks: [internal]
+    ports:
+      - "127.0.0.1:${AGD_PORT:-3100}:80"
+    environment:
+      AGD_EDGE_USER: ${AGD_EDGE_USER:-admin@example.com}
+    volumes:
+      - ./edge/Caddyfile:/etc/caddy/Caddyfile:ro
+    depends_on: [agd]
+
+  # OTLP in from n8n-lab, fanned out to AGD Observe and Jaeger.
+  otel-collector:
+    image: docker.io/otel/opentelemetry-collector-contrib:0.135.0
+    container_name: otel-collector-local
+    restart: unless-stopped
+    networks:
+      lab:
+        aliases: [otel-collector]
+    command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      AGD_OTEL_TOKEN: ${AGD_OTEL_TOKEN:?run scripts/gen-env.sh}
+    volumes:
+      - ./otel/collector.yaml:/etc/otelcol/config.yaml:ro
+    depends_on: [jaeger, agd]
+
+  # Second trace store and UI, kept alongside AGD Observe.
+  jaeger:
+    image: docker.io/jaegertracing/jaeger:2.11.0
+    container_name: jaeger-local
+    restart: unless-stopped
+    networks:
+      lab:
+        aliases: [jaeger]
+    ports:
+      - "127.0.0.1:16686:16686"
+
+networks:
+  internal: {}
+  lab:
+    external: true
+    name: workflow-lab_default
+
+volumes:
+  postgres-data:
+  agd-data:

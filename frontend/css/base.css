@@ -1,0 +1,371 @@
+/* n8n Agency: base styles and theme tokens.
+   Root tokens are the n8n brand Dark mode column (October 2026 refresh,
+   designer/brand-2026/tokens/colors.json). The four themes in frontend/themes/
+   set the same tokens inline on <html> (js/themes.js). */
+
+/* n8n Baumer, served from /fonts. Uniwidth for display, headline and body; Mono for labels. */
+@font-face { font-family: "n8n Baumer Uniwidth"; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/n8nBaumerUniwidth-Regular.woff2') format('woff2'); }
+@font-face { font-family: "n8n Baumer Uniwidth"; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/n8nBaumerUniwidth-Medium.woff2') format('woff2'); }
+@font-face { font-family: "n8n Baumer Uniwidth"; font-weight: 400; font-style: italic; font-display: swap; src: url('/fonts/n8nBaumerUniwidth-Italic.woff2') format('woff2'); }
+@font-face { font-family: "n8n Baumer Uniwidth"; font-weight: 500; font-style: italic; font-display: swap; src: url('/fonts/n8nBaumerUniwidth-MediumItalic.woff2') format('woff2'); }
+@font-face { font-family: "n8n Baumer Mono"; font-weight: 400; font-style: normal; font-display: swap; src: url('/fonts/n8nBaumerMono-Regular.woff2') format('woff2'); }
+@font-face { font-family: "n8n Baumer Mono"; font-weight: 500; font-style: normal; font-display: swap; src: url('/fonts/n8nBaumerMono-Medium.woff2') format('woff2'); }
+
+:root {
+  color-scheme: dark;
+
+  /* Background */
+  --bg-void: #191919;            /* Background/Primary, Gray 95 */
+  --bg-panel: #242424;           /* Background/Secondary, Gray 90 */
+  --bg-panel-solid: #242424;
+  --bg-input: #191919;
+  --bg-hover: #353535;           /* Gray 85 */
+  --bg-sidebar: #191919;
+  --bg-accent: #5A0026;          /* Background/Accent Pink, Pink 80 */
+
+  /* Borders (hairlines) */
+  --border-dim: #353535;         /* Gray 85 */
+  --border-mid: #464646;         /* Gray 80 */
+  --border-bright: #676767;      /* Gray 70 */
+  /* Edge of a control that has no fill of its own (input, select, default button).
+     3:1 against the surfaces it sits on; the hairlines above are decoration and are not. */
+  --border-control: #A4A4A4;     /* Gray 50 */
+
+  /* Text */
+  --text-primary: #FAFAFA;                 /* Core White */
+  --text-secondary: rgba(250,250,250,0.7); /* White 70% */
+  --text-dim: rgba(250,250,250,0.5);
+
+  /* Accent: Main Accent Pink for emphasis, focus and the accent button. Not every button. */
+  --accent: #FF91AC;
+  --accent-hover: #FFD0D9;       /* Pink 20 */
+  --accent-active: #FFBCCA;      /* Pink 30 */
+  --accent-glow: rgba(255,145,172,0.14);
+  --accent-text: #FF91AC;        /* Type/Accent; Pink 70 in light mode */
+  --on-accent: #191919;          /* Type/Tertiary Buttons */
+  --ring: #FF91AC;
+
+  /* Primary button: grey in dark mode (Interactive Primary) */
+  --btn-primary-bg: #353535;     /* Gray 85 */
+  --btn-primary-fg: #FAFAFA;
+  --btn-primary-hover: #676767;  /* Gray 70 */
+  --btn-primary-active: #464646; /* Gray 80 */
+
+  /* Semantic (status colours; no brand token) */
+  --success: #4ADE80;
+  --success-glow: rgba(74,222,128,0.14);
+  --warning: #FBBF24;
+  --warning-glow: rgba(251,191,36,0.14);
+  --error: #F87171;
+  --error-glow: rgba(248,113,113,0.14);
+  --info: #E0E0E0;               /* Gray 25 */
+  --info-glow: rgba(224,224,224,0.12);
+
+  /* Fonts */
+  --font-body: "n8n Baumer Uniwidth", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "n8n Baumer Mono", ui-monospace, "SF Mono", Menlo, monospace;
+
+  /* Radius, brand multiples of 4: sm for small controls and chips, md for
+     buttons, inputs and rows, lg for cards and panels, xl for modals only. */
+  --radius-sm: 4px;
+  --radius: 8px;
+  --radius-lg: 12px;
+  --radius-xl: 16px;
+  --radius-full: 9999px;
+
+  /* Elevation: only floating layers (modals, drawers, popovers) cast a shadow.
+     Cards and rows are flat hairline boxes. */
+  --shadow-float: 0 12px 32px rgba(0, 0, 0, 0.35);
+  --scrim: rgba(0, 0, 0, 0.55);
+
+  --sidebar-width: 220px;
+  --ease: cubic-bezier(.4, 0, .2, 1);
+
+  /* Aliases. Views use these names, but until now none of them was defined,
+     so every rule using them fell back to the inherited colour or no border.
+     They point at the real tokens instead of renaming 200+ call sites. */
+  --text: var(--text-primary);
+  --text-muted: var(--text-dim);
+  --bg: var(--bg-void);
+  --bg-base: var(--bg-void);
+  --bg-deep: var(--bg-void);
+  --bg-primary: var(--bg-void);
+  --bg-surface: var(--bg-panel);
+  --bg-elevated: var(--bg-panel);
+  --bg-alt: var(--bg-input);
+  --border: var(--border-dim);
+  --border-strong: var(--border-bright);
+  --accent-bg: var(--accent-glow);
+  --accent-dim: var(--accent-glow);
+  --accent-alt: var(--accent);
+  --font-sans: var(--font-body);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Reset */
+*, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
+
+html {
+  font-size: 16px;
+}
+
+body {
+  font-family: var(--font-body);
+  background: var(--bg-void);
+  color: var(--text-primary);
+  min-height: 100vh;
+  font-size: 14px;
+  line-height: 1.45;
+  font-synthesis: none;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4 {
+  font-weight: 500;
+  letter-spacing: -0.01em;
+}
+
+/* Mono is always caps: labels, capsules, dates, secondary info. */
+.mono-label,
+.nav-section-label,
+.nav-group-label,
+.instance-label,
+.version {
+  font-family: var(--font-mono);
+  text-transform: uppercase;
+}
+
+:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+/* Skip link: off screen until it takes keyboard focus. */
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 2000;
+  padding: 8px 12px;
+  background: var(--bg-panel);
+  color: var(--text-primary);
+  border: 1px solid var(--border-bright);
+  border-radius: var(--radius);
+  font-size: 13px;
+  text-decoration: none;
+  transform: translateY(-200%);
+}
+.skip-link:focus { transform: none; }
+#app-content:focus { outline: none; }
+
+/* App layout — sidebar + main */
+.app-layout {
+  display: flex;
+  min-height: 100vh;
+}
+
+/* Main content area */
+#app-content {
+  flex: 1;
+  min-width: 0;          /* allow flex child to shrink below content size */
+  overflow-x: clip;      /* `clip` instead of `hidden` so descendants can use position: sticky */
+}
+
+.logo {
+  display: flex;
+  align-items: center;
+  height: 22px;
+}
+
+.logo img {
+  height: 22px;
+  width: auto;
+  display: block;
+}
+
+.logo-product {
+  margin-left: 8px;
+  padding-left: 8px;
+  border-left: 1px solid var(--border-mid);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
+.logo .logo-light { display: none; }
+html[data-theme$="light"] .logo .logo-dark { display: none; }
+html[data-theme$="light"] .logo .logo-light { display: block; }
+
+.version {
+  display: block;
+  margin-top: 2px;
+  font-size: 11px;
+  color: var(--text-dim);
+  font-family: var(--font-mono);
+}
+
+/* Core badge (Modules view) */
+.badge-core {
+  display: inline-flex;
+  align-items: center;
+  font-size: 10px;
+  font-weight: 500;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--border-mid);
+  color: var(--text-dim);
+  letter-spacing: 0.3px;
+}
+
+/* Module nav visibility toggle */
+.module-toggle {
+  position: relative;
+  display: inline-flex;
+  width: 32px;
+  height: 18px;
+  flex-shrink: 0;
+}
+.module-toggle input {
+  opacity: 0;
+  width: 0;
+  height: 0;
+  position: absolute;
+}
+.module-toggle-track {
+  position: absolute;
+  inset: 0;
+  background: var(--border-mid);
+  border-radius: 9px;
+  transition: background 0.2s ease;
+  cursor: pointer;
+}
+.module-toggle-track::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  left: 3px;
+  top: 3px;
+  background: var(--text-dim);
+  border-radius: 50%;
+  transition: transform 0.2s ease, background 0.2s ease;
+}
+.module-toggle input:checked + .module-toggle-track {
+  background: var(--accent-glow);
+}
+.module-toggle input:checked + .module-toggle-track::after {
+  transform: translateX(14px);
+  background: var(--accent);
+}
+
+.instance-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.workspace-select {
+  width: 100%;
+  background: var(--bg-input);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  color: var(--text-secondary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  padding: 6px 10px;
+  cursor: pointer;
+}
+
+/* Sidebar rules live in sidebar.css. */
+
+/* Status dot */
+.status-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+  flex-shrink: 0;
+}
+
+.status-dot.online { background: var(--success); }
+.status-dot.offline { background: var(--error); }
+.status-dot.checking { background: var(--warning); animation: pulse 1.5s infinite; }
+
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Badge */
+.badge {
+  font-family: var(--font-mono);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  font-size: 11px;
+  font-weight: 500;
+  background: var(--error);
+  color: var(--bg-void);
+}
+
+/* Main content */
+main {
+  flex: 1;
+  padding: 28px 32px;
+}
+
+/* Utility */
+.hidden { display: none !important; }
+
+/* Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: var(--border-mid); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: var(--border-bright); }
+
+/* Selection */
+::selection { background: var(--accent-glow); color: var(--text-primary); }
+
+/* Links */
+a { color: var(--accent-text); text-decoration: none; }
+a:hover { text-decoration: underline; }
+
+/* Main column next to the fixed sidebar */
+.app-main {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+  min-width: 0;
+  overflow-x: hidden;
+}
+
+@media (max-width: 768px) {
+  .app-main { margin-left: 0; }
+  main { max-width: 100%; padding: 60px 16px 16px; }
+}
+
+/* Long-list filtering (lib/listfilter.js): a filtered-out row wins over its inline display. */
+[data-search][hidden],
+.lf-more[hidden],
+.sb-switch-more[hidden] {
+  display: none !important;
+}

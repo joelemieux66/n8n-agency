@@ -1,0 +1,8 @@
+{
+  "dependencies": ["."],
+  "graphs": {
+    "error_triage": "backend.modules.langgraph_agent.agent.studio:error_triage",
+    "health_reporter": "backend.modules.langgraph_agent.agent.studio:health_reporter"
+  },
+  "env": ".env"
+}

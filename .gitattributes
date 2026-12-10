@@ -1,0 +1,34 @@
+# Force LF line endings for all files that run on Linux (Docker).
+# Prevents Windows CRLF from breaking shebangs and bash scripts.
+* text=auto eol=lf
+*.py text eol=lf
+*.sh text eol=lf
+*.md text eol=lf
+# Explicit pins: text=auto classifies files above ~0.8% non-ASCII as
+# binary and silently skips them, which is how emoji-heavy files keep CRLF.
+*.js text eol=lf
+*.mjs text eol=lf
+*.css text eol=lf
+*.html text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.sql text eol=lf
+*.txt text eol=lf
+*.csv text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+Dockerfile text eol=lf
+docker-compose*.yml text eol=lf
+.env.example text eol=lf
+
+# Binaries — no line-ending conversion
+*.png binary
+*.jpg binary
+*.ico binary
+*.woff2 binary
+*.db binary
+
+# Vendored browser libraries stay byte-identical to the npm packages.
+frontend/vendor/** -text
+modules/*/static/vendor/** -text

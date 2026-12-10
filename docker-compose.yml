@@ -1,0 +1,147 @@
+# Compose project name; it prefixes containers and volumes.
+name: agdenterprise
+
+services:
+  # -- Database ---------------------------------------------------------------
+  # Enterprise runs on Postgres. There is no SQLite fallback, so this service
+  # is not optional and the dashboard waits for it to pass a health check
+  # before starting: migrations run on first request and a half-up database
+  # would fail them.
+  # No `ports:` — reachable only on the compose network. Publish it yourself
+  # if you need psql from the host.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-agd}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:-agd}
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-agd} -d ${POSTGRES_DB:-agd}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  dashboard:
+    build: .
+    # The image runs as uid and gid 10001. A data volume written by an older, root image has to be
+    # handed over once (docs/upgrading.md); AGD_UID=0 and AGD_GID=0 keep the container on root instead.
+    user: "${AGD_UID:-10001}:${AGD_GID:-10001}"
+    ports:
+      # Published on localhost only. AGD_BIND_ADDR=0.0.0.0 opens it to the network:
+      # set AGD_REQUIRE_AUTH=true or AGD_AUTH_MODE=local first, and AGD_ALLOW_OPEN_EDGE=false.
+      - "${AGD_BIND_ADDR:-127.0.0.1}:${PORT:-3000}:3000"
+    env_file:
+      - .env
+    volumes:
+      - dashboard-data:/app/data
+      # No container engine socket here. The Containers view is opt-in:
+      #   docker compose -f docker-compose.yml -f docker-compose.docker-socket.yml up -d
+    environment:
+      # Overridable in .env; this default matches the bundled postgres service.
+      DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-agd}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-agd}}
+      # Edge mode with AGD_REQUIRE_AUTH off starts only with this opt-out. It is on here because
+      # the port above is published on loopback. Ignored once the gate or a login mode is on.
+      AGD_ALLOW_OPEN_EDGE: ${AGD_ALLOW_OPEN_EDGE:-true}
+      # Module runtime knobs, substituted from the compose env file (.env.local locally).
+      AGD_MODULE_ISOLATION: ${AGD_MODULE_ISOLATION:-}
+      AGD_BUNDLED_AUTO_INSTALL: ${AGD_BUNDLED_AUTO_INSTALL:-}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # ── Agent Vault sidecar (opt-in, requires agents profile) ────────────────
+  # Upstream Go binary: ghcr.io/mfrostbutter/agent-vault
+  #   :14321 — admin REST API + web UI (AGD-side client.py hits /admin/*)
+  #   :14322 — MITM transparent proxy for egress (agent subprocesses set
+  #            HTTP_PROXY/HTTPS_PROXY to vault:14322)
+  # First-boot bootstrap: Secrets → Agent Vault tab → Bootstrap button.
+  # Enable with: docker compose --profile agents up -d
+  vault:
+    profiles: ["agents"]
+    # AGENT_VAULT_IMAGE points this at a mirror or an org registry.
+    image: ${AGENT_VAULT_IMAGE:-ghcr.io/mfrostbutter/agent-vault:1.0.0}
+    # The image ENTRYPOINT (docker-entrypoint.sh) just `exec agent-vault "$@"`, so a
+    # plain `command: ["sh","-c",...]` was handed to agent-vault as LITERAL args —
+    # the pidfile cleanup never ran. The binary writes its pid as PID 1 (it's the
+    # container init), and on every restart the staleness check sees "PID 1 exists"
+    # and bails with "server is already running (PID 1)", causing a restart loop.
+    # Override the entrypoint with a real shell so the stale pidfile is cleared
+    # before the server starts (self-healing across restarts). The binary still
+    # reads AGENT_VAULT_MASTER_PASSWORD from the environment natively.
+    entrypoint: ["/bin/sh", "-c"]
+    command: ["rm -f /data/.agent-vault/agent-vault.pid; exec /usr/local/bin/agent-vault server --host 0.0.0.0 --port 14321"]
+    expose:
+      - "14321"
+      - "14322"
+    volumes:
+      - vault-data:/data
+    environment:
+      VAULT_ADMIN_TLS: "false"
+      # Master password is read natively by the binary on startup. Set in .env
+      # at install time; loss = unrecoverable vault (Argon2id KEK gate).
+      AGENT_VAULT_MASTER_PASSWORD: ${AGENT_VAULT_MASTER_PASSWORD:-}
+    restart: unless-stopped
+
+  # ── agents-runtime (Business tier, Phase 3) ───────────────────────────────
+  # Not yet implemented. Reserved profile so:
+  #   docker compose --profile agents up -d  # opt-in; default stays off
+  # When the service lands, it reads data/agents/*.yaml and runs scheduled
+  # Claude-SDK / Ollama agents. Until then, starting this profile is a no-op
+  # (no service with this profile exists yet). Explicit kill switch for when
+  # a beta tester accidentally enables it on a non-Business install.
+
+  # ── youtube-transcribe (transcribe profile) ───────────────────────────────
+  # Local YouTube transcript fetcher. yt-dlp default + youtube-transcript-api
+  # fallback. Published on host port 8095. The bundled youtube-research module
+  # reaches it at youtube-transcribe:8095 (granted endpoint `captions`).
+  # Source: services/youtube-transcribe/. Opt-in:
+  #   docker compose --profile transcribe up -d youtube-transcribe
+  youtube-transcribe:
+    profiles: ["transcribe"]
+    build: ./services/youtube-transcribe
+    env_file:
+      - ./services/youtube-transcribe/.env
+    ports:
+      - "${YOUTUBE_TRANSCRIBE_PORT:-8095}:8095"
+    restart: unless-stopped
+
+  # ── youtube-whisper (whisper profile) ─────────────────────────────────────
+  # GPU transcription for the Research tab. Downloads audio with yt-dlp and
+  # transcribes locally with faster-whisper (large-v3, CUDA). The bundled
+  # youtube-research module reaches it at youtube-whisper:8096 through the host
+  # http.request bridge (granted endpoint `whisper`) and falls back to captions. Reuses the agenius-whisper-models volume
+  # the one-shot rig already populated, so large-v3 is not re-downloaded.
+  # Source: services/youtube-whisper/. Opt-in (needs NVIDIA GPU runtime):
+  #   docker compose --profile whisper up -d youtube-whisper
+  youtube-whisper:
+    profiles: ["whisper"]
+    build: ./services/youtube-whisper
+    env_file:
+      - ./services/youtube-whisper/.env
+    ports:
+      - "${YOUTUBE_WHISPER_PORT:-8096}:8096"
+    volumes:
+      - whisper-models:/cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped
+
+volumes:
+  dashboard-data:
+  postgres-data:
+  vault-data:
+  # Shared with private-monorepo/ops/infra/whisper one-shot rig. external=true so
+  # the already-downloaded large-v3 weights are reused, not re-pulled.
+  whisper-models:
+    external: true
+    name: agenius-whisper-models

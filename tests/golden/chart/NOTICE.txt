@@ -1,0 +1,3 @@
+Golden inputs for tests/test_k8s_values.py.
+
+values.yaml and example-*.yaml are copied verbatim from n8n-io/n8n-hosting, charts/n8n (chart 1.11.0, main as of 2026-09-07), Apache License 2.0, Copyright n8n GmbH. They are test fixtures only and are not shipped in the image.

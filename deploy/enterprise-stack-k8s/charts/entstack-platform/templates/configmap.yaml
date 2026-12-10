@@ -1,0 +1,100 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: entstack-config
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+data:
+  STACK_DOMAIN: {{ .Values.domain | quote }}
+  TZ: {{ .Values.timezone | quote }}
+  STACK_INSTANCE_NAME: {{ .Values.bootstrap.instanceName | quote }}
+  STACK_WORKSPACE_NAME: {{ .Values.bootstrap.workspaceName | quote }}
+  N8N_URL: "http://{{ .Values.n8nRelease }}-main:5678"
+  N8N_PUBLIC_URL: "https://n8n.{{ .Values.domain }}"
+  AGD_URL: "http://entstack-agd:3000"
+  INFISICAL_URL: "http://entstack-infisical:8080"
+  STATE_FILE: "/state/bootstrap.json"
+  OTEL_N8N_ENDPOINT: "http://entstack-otel-collector:4318"
+  OTEL_N8N_SERVICE_NAME: "n8n-{{ .Values.domain }}"
+  {{- if .Values.bootstrap.adopt }}
+  K8S_KUBECONFIG_FILE: "/kubeconfig/config"
+  K8S_RELEASE: {{ .Values.n8nRelease | quote }}
+  K8S_NAMESPACE: {{ .Release.Namespace | quote }}
+  K8S_CLUSTER_NAME: {{ .Values.bootstrap.clusterName | quote }}
+  {{- end }}
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: entstack-postgres-init
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+data:
+  # Runs once on an empty data directory (docker-entrypoint-initdb.d); idempotent anyway.
+  init-db.sh: |
+    #!/bin/sh
+    set -eu
+    mk() {
+      role="$1"; pw="$2"
+      psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_roles WHERE rolname='$role'" | grep -q 1 \
+        || psql -v ON_ERROR_STOP=1 -c "CREATE ROLE $role LOGIN PASSWORD '$pw'"
+      psql -v ON_ERROR_STOP=1 -c "ALTER ROLE $role PASSWORD '$pw'"
+      psql -v ON_ERROR_STOP=1 -tc "SELECT 1 FROM pg_database WHERE datname='$role'" | grep -q 1 \
+        || psql -v ON_ERROR_STOP=1 -c "CREATE DATABASE $role OWNER $role"
+    }
+    mk n8n "$N8N_DB_PASSWORD"
+    mk agd "$AGD_DB_PASSWORD"
+    mk infisical "$INFISICAL_DB_PASSWORD"
+    echo "init-db: roles and databases ready"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: entstack-otel-collector
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+data:
+  config.yaml: |
+    receivers:
+      otlp:
+        protocols:
+          grpc:
+            endpoint: 0.0.0.0:4317
+          http:
+            endpoint: 0.0.0.0:4318
+    processors:
+      memory_limiter:
+        check_interval: 5s
+        limit_mib: 400
+        spike_limit_mib: 100
+      batch:
+        timeout: 2s
+        send_batch_size: 512
+      resource:
+        attributes:
+          - key: agd.stack
+            value: entstack-k8s
+            action: upsert
+          - key: agd.instance.name
+            value: {{ .Values.bootstrap.instanceName | quote }}
+            action: upsert
+    exporters:
+      otlphttp/agd:
+        endpoint: ${env:OTEL_EXPORTER_TO}
+        # The dashboard receiver does not decompress request bodies.
+        compression: none
+        headers:
+          Authorization: ${env:OTEL_EXPORTER_AUTH}
+        tls:
+          insecure: true
+        retry_on_failure:
+          enabled: true
+          max_elapsed_time: 60s
+      debug:
+        verbosity: basic
+    service:
+      telemetry:
+        metrics:
+          level: basic
+      pipelines:
+        traces:
+          receivers: [otlp]
+          processors: [memory_limiter, resource, batch]
+          exporters: [otlphttp/agd, debug]

@@ -1,0 +1,1043 @@
+/* Sidebar: header, context switcher, grouped nav, account footer, rail and drawer.
+   Consumes the theme tokens from base.css and the theme JSON; defines no colours.
+   States: expanded (default), rail (html.sb-rail, desktop only), drawer (<=768px). */
+
+/* Expanded width: room for the lockup, the product name and the collapse button.
+   The rail overrides this below; .app-main and matrix rain read the same variable. */
+:root {
+  --sidebar-width: 240px;
+}
+
+/* Icons: one inline Lucide set, stroked by CSS so every glyph matches. */
+#sidebar .i,
+.sidebar-toggle .i,
+.sb-tip .i {
+  width: 16px;
+  height: 16px;
+  flex-shrink: 0;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* ── Frame ─────────────────────────────────────────────────────────────── */
+
+#sidebar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  z-index: 100;
+  width: var(--sidebar-width);
+  display: flex;
+  flex-direction: column;
+  background: var(--bg-sidebar);
+  border-right: 1px solid var(--border-dim);
+  overflow: hidden;
+  transition: width .2s var(--ease);
+}
+
+.app-main {
+  transition: margin-left .2s var(--ease);
+}
+
+/* ── Header ────────────────────────────────────────────────────────────── */
+
+.sidebar-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 56px;
+  padding: 0 8px 0 16px;
+  flex-shrink: 0;
+}
+
+.sidebar-header .logo {
+  min-width: 0;
+}
+
+.sidebar-header .logo-symbol {
+  display: none;
+  height: 24px;
+}
+
+.sb-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  flex-shrink: 0;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color .12s var(--ease), color .12s var(--ease);
+}
+
+.sb-icon-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+  color: var(--text-primary);
+}
+
+/* Inset focus rings: the sidebar clips overflow, so an outset ring would be cut. */
+#sidebar :focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: -2px;
+}
+
+/* Form fields in the sidebar keep the app's own input focus (components.css). */
+#sidebar select:focus-visible {
+  outline: none;
+}
+
+/* ── Context: workspace and instance ───────────────────────────────────── */
+
+.sb-context {
+  padding: 0 8px;
+  flex-shrink: 0;
+}
+
+.sb-context:empty,
+.sb-context:not(:has(> :not([hidden]):not(:empty))) {
+  display: none;
+}
+
+#workspace-selector {
+  margin-bottom: 4px;
+}
+
+#workspace-selector .instance-label {
+  display: none;
+}
+
+
+.sb-switch {
+  position: relative;
+}
+
+.sb-switch > summary {
+  list-style: none;
+}
+
+.sb-switch > summary::-webkit-details-marker {
+  display: none;
+}
+
+/* The switcher is an outlined field: same surface, border, radius, side
+   padding, height and focus as the app's text inputs (components.css:
+   --bg-input, 1px --border-dim, --radius, 12 px sides, 38 px tall, focus =
+   --ring border plus a 3 px 25% ring). */
+.sb-switch-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 38px;
+  padding: 0 12px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: border-color .12s var(--ease), box-shadow .12s var(--ease);
+}
+
+.sb-switch-btn:hover {
+  border-color: var(--border-mid);
+}
+
+#sidebar .sb-switch-btn:focus-visible,
+.sb-switch[open] > .sb-switch-btn {
+  outline: none;
+  border-color: var(--ring);
+  box-shadow: 0 0 0 3px color-mix(in oklab, var(--ring) 25%, transparent);
+}
+
+.sb-switch-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.15;
+}
+
+.sb-kicker {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.sb-switch-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-switch-chev {
+  color: var(--text-secondary);
+}
+
+.sb-switch-menu {
+  margin-top: 4px;
+  padding: 4px;
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
+.instance-line {
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+}
+
+.instance-line:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+.instance-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.instance-item:hover,
+.instance-item.active {
+  color: var(--text-primary);
+}
+
+.instance-item-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.instance-item .sb-check {
+  color: var(--accent-text);
+}
+
+.instance-open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: 2px;
+  flex-shrink: 0;
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  opacity: 0;
+}
+
+.instance-line:hover .instance-open,
+.instance-open:focus-visible {
+  opacity: 1;
+}
+
+.instance-open:hover {
+  color: var(--text-primary);
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+}
+
+.instance-add {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-secondary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.instance-add:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+}
+
+.sb-switch-search {
+  width: 100%;
+  margin: 0 0 4px;
+}
+
+.sb-switch-more {
+  font-size: 11px;
+  color: var(--text-secondary);
+  padding: 4px 8px;
+}
+
+.sb-switch-menu .instance-add {
+  margin-top: 4px;
+  border-top: 1px solid var(--border-dim);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+}
+
+#instance-selector > .instance-add {
+  border: 1px dashed var(--border-mid);
+  border-radius: var(--radius);
+  height: 44px;
+}
+
+/* ── Nav ───────────────────────────────────────────────────────────────── */
+
+.sidebar-nav {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  display: flex;
+  flex-direction: column;
+  padding: 12px 8px 16px;
+  /* Fade fully out 4 px before the edge so the top of a row scrolled under
+     the footer (it was the Settings gear) never shows as a stray mark. */
+  -webkit-mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent calc(100% - 4px));
+  mask-image: linear-gradient(to bottom, #000 calc(100% - 20px), transparent calc(100% - 4px));
+}
+
+/* No rules between sections: proximity does the grouping. Rows are 32 px
+   with 2 px between; a section label sits about 24 px below the row above it
+   (16 px margin + half of the 24 px header) and 6 px above its first row.
+   Columns (from the nav's content edge): icon centre at 16 px, label text at
+   34 px; trailing controls (chevrons, counts, badges) centred 16 px from the
+   right edge. */
+.nav-group + .nav-group {
+  margin-top: 16px;
+}
+
+.nav-group[hidden] {
+  display: none;
+}
+
+/* Admin and Settings sit at the bottom when there is room. */
+.nav-group-bottom {
+  margin-top: auto !important;
+  padding-top: 16px;
+}
+
+.nav-group-settings {
+  margin-top: 12px !important;
+}
+
+.nav-group-toggle,
+.nav-group-heading {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 24px;
+  margin-bottom: 2px;
+  padding: 0 10px 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+.nav-group-toggle {
+  cursor: pointer;
+  transition: background-color .12s var(--ease), color .12s var(--ease);
+}
+
+.nav-group-toggle > span {
+  flex: 1;
+}
+
+.nav-group-toggle:hover {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+  color: var(--text-primary);
+}
+
+.nav-group-toggle .i {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+  transition: transform .15s var(--ease), opacity .12s var(--ease);
+}
+
+.nav-group-toggle:hover .i,
+.nav-group-toggle:focus-visible .i {
+  opacity: 1;
+}
+
+.nav-group-toggle[aria-expanded="false"] .i {
+  transform: rotate(-90deg);
+}
+
+/* Collapsed: the header says how many pages are inside. */
+.nav-group-toggle[aria-expanded="false"][data-count]::after {
+  content: attr(data-count);
+  order: 1;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0;
+}
+
+.nav-group-toggle[aria-expanded="false"] .i {
+  order: 2;
+}
+
+.nav-group.collapsed > .nav-group-items {
+  display: none;
+}
+
+.nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  margin-bottom: 2px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  font-weight: 400;
+  line-height: 1;
+  color: var(--text-secondary);
+  text-align: left;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  position: relative;
+  transition: background-color .12s var(--ease), color .12s var(--ease);
+}
+
+.nav-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+  color: var(--text-primary);
+  text-decoration: none;
+}
+
+.nav-btn.active {
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+.nav-btn.active .i {
+  color: var(--accent-text);
+}
+
+.nav-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Count badge (unseen errors): a quiet tinted pill, not a filled red disc.
+   Tint and text derive from --error so every theme gets its own red; the text
+   is pulled toward --text-primary for contrast (darker in light, lighter in dark). */
+.nav-btn .badge {
+  margin-left: auto;
+  margin-right: -2px;
+  min-width: 20px;
+  height: 18px;
+  padding: 0 6px;
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: color-mix(in srgb, var(--error) 72%, var(--text-primary));
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0;
+}
+
+/* Overview and its saved dashboards: a small tree under the parent. */
+.nav-item-group {
+  position: relative;
+}
+
+.nav-item-group > .nav-parent {
+  padding-right: 36px;
+}
+
+.nav-sub-toggle {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color .12s var(--ease), color .12s var(--ease);
+}
+
+.nav-sub-toggle:hover {
+  background: color-mix(in srgb, var(--text-primary) 8%, transparent);
+  color: var(--text-primary);
+}
+
+.nav-sub-toggle .i {
+  width: 12px;
+  height: 12px;
+  opacity: 0.7;
+  transform: rotate(-90deg);
+  transition: transform .15s var(--ease);
+}
+
+.nav-sub-toggle[aria-expanded="true"] .i {
+  transform: none;
+}
+
+.nav-children {
+  display: none;
+  position: relative;
+  margin-bottom: 2px;
+}
+
+/* Faint guide line, centred under the parent icon (icon centre = 16 px),
+   from the parent row down to the middle of the last child. */
+.nav-children::before {
+  content: '';
+  position: absolute;
+  left: 15.5px;
+  top: -2px;
+  bottom: 14px;
+  width: 1px;
+  background: var(--border-mid);
+}
+
+.nav-item-group.open > .nav-children {
+  display: block;
+}
+
+.nav-btn.nav-child {
+  width: calc(100% - 24px);
+  height: 28px;
+  margin-left: 24px;
+  padding: 0 8px 0 10px;
+  font-size: 12px;
+}
+
+.nav-btn.nav-child:hover {
+  background: color-mix(in srgb, var(--text-primary) 4%, transparent);
+}
+
+.nav-btn.nav-child.active {
+  background: color-mix(in srgb, var(--text-primary) 9%, transparent);
+  color: var(--text-primary);
+  font-weight: 500;
+}
+
+/* Children share the parent's label edge (34 px): row starts at 24 px, past
+   the guide line, plus 10 px padding. "Add dashboard" is the last child: its
+   "+" glyph starts on that same edge (the Lucide plus is inset about 2 px in
+   its box, hence the -2 px), then the muted label. Hover and focus: stronger
+   text, no fill. */
+.nav-btn.nav-child.nav-child-add {
+  gap: 6px;
+  color: var(--text-secondary);
+}
+
+#sidebar .nav-child-add .i {
+  width: 12px;
+  height: 12px;
+  margin-left: -2px;
+}
+
+.nav-btn.nav-child.nav-child-add:hover,
+.nav-btn.nav-child.nav-child-add:focus-visible {
+  background: none;
+  color: var(--text-primary);
+}
+
+/* One emphasis per level: when a dashboard is the active leaf, it takes the
+   fill and Overview keeps only the stronger text. */
+.nav-item-group.open:has(.nav-child.active) > .nav-parent.active {
+  background: none;
+}
+
+.nav-item-group.open:has(.nav-child.active) > .nav-parent.active:hover {
+  background: color-mix(in srgb, var(--text-primary) 5%, transparent);
+}
+
+/* ── Footer: account and preferences ───────────────────────────────────── */
+
+/* The footer separates by surface, not a rule: a faint tint of the text
+   colour over the sidebar. The nav fades out at its bottom edge (mask on
+   .sidebar-nav), so rows scrolling under the footer leave no sliver. */
+.sidebar-footer {
+  flex-shrink: 0;
+  padding: 8px;
+  background: color-mix(in srgb, var(--text-primary) 3%, var(--bg-sidebar));
+}
+
+.sb-account {
+  position: relative;
+}
+
+.sb-account > summary {
+  list-style: none;
+}
+
+.sb-account > summary::-webkit-details-marker {
+  display: none;
+}
+
+.sb-account-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 44px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  cursor: pointer;
+  transition: background-color .12s var(--ease);
+}
+
+.sb-account-btn:hover,
+.sb-account[open] > .sb-account-btn {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+.sb-avatar {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--text-primary) 10%, transparent);
+  color: var(--text-primary);
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+}
+
+.sb-account-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+  line-height: 1.2;
+}
+
+.sb-account-name {
+  font-size: 13px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-account-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.sb-account-meta .status-dot {
+  width: 6px;
+  height: 6px;
+}
+
+.sidebar-footer-text {
+  font-size: 11px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sb-account-chevron {
+  color: var(--text-secondary);
+}
+
+.sb-account-menu {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(100% + 4px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+}
+
+.sb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sb-field-label {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text-secondary);
+}
+
+.sb-account-menu select {
+  margin: 0;
+  cursor: pointer;
+}
+
+#auth-user {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border-dim);
+}
+
+#auth-user[hidden] {
+  display: none;
+}
+
+.sb-user {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.sb-user-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Installation administration on an open install: state line and the Unlock or Lock button. */
+#admin-access[hidden] {
+  display: none;
+}
+
+#admin-access .btn {
+  align-self: flex-start;
+  margin-top: 4px;
+  white-space: normal;
+  text-align: left;
+}
+
+.sb-note {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-secondary);
+}
+
+.sb-menu-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 32px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: none;
+  font-family: var(--font-body);
+  font-size: 13px;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+.sb-signout {
+  margin: -4px -4px 0;
+  width: calc(100% + 8px);
+}
+
+.sb-menu-btn:hover {
+  background: color-mix(in srgb, var(--text-primary) 6%, transparent);
+}
+
+/* ── Tooltip (rail labels, item hints) ─────────────────────────────────── */
+
+.sb-tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: 240px;
+  padding: 6px 8px;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-mid);
+  border-radius: var(--radius-sm);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
+  color: var(--text-primary);
+  font-family: var(--font-body);
+  font-size: 12px;
+  line-height: 1.35;
+  pointer-events: none;
+}
+
+.sb-tip-hint {
+  display: block;
+  color: var(--text-secondary);
+}
+
+.sb-tip-label + .sb-tip-hint {
+  margin-top: 2px;
+}
+
+/* ── Rail (desktop only) ───────────────────────────────────────────────── */
+
+@media (min-width: 769px) {
+  html.sb-rail {
+    --sidebar-width: 56px;
+  }
+
+  html.sb-rail .sidebar-header {
+    flex-direction: column;
+    justify-content: center;
+    height: auto;
+    padding: 12px 0 8px;
+  }
+
+  html.sb-rail .sidebar-header .logo-dark,
+  html.sb-rail .sidebar-header .logo-light,
+  html.sb-rail .sidebar-header .logo-product {
+    display: none;
+  }
+
+  html.sb-rail .sidebar-header .logo,
+  html.sb-rail .sidebar-header .logo-symbol {
+    height: auto;
+  }
+
+  html.sb-rail .sidebar-header .logo-symbol {
+    display: block;
+    width: 32px;
+  }
+
+  html.sb-rail .sb-context {
+    padding: 0 8px 8px;
+  }
+
+  html.sb-rail #workspace-selector,
+  html.sb-rail .sb-switch-text,
+  html.sb-rail .sb-switch-chev,
+  html.sb-rail .sb-switch-menu,
+  html.sb-rail #instance-selector > .instance-add .nav-label,
+  html.sb-rail .nav-group-toggle,
+  html.sb-rail .nav-group-heading,
+  html.sb-rail .nav-sub-toggle,
+  html.sb-rail .nav-children,
+  html.sb-rail .nav-item-group.open > .nav-children,
+  html.sb-rail .sb-account-name,
+  html.sb-rail .sb-account-meta .sidebar-footer-text,
+  html.sb-rail .sb-account-chevron,
+  html.sb-rail .sb-account-menu {
+    display: none;
+  }
+
+  /* Rail, with saved dashboards: the toggle is a slim row under Overview.
+     A click expands the sidebar and opens the tree. */
+  html.sb-rail .nav-item-group.has-saved > .nav-sub-toggle {
+    display: flex;
+    position: static;
+    width: 40px;
+    height: 16px;
+    margin: 0 auto 2px;
+  }
+
+  html.sb-rail .sb-switch-btn {
+    border-color: transparent;
+    background: none;
+  }
+
+  html.sb-rail .sb-switch-btn,
+  html.sb-rail #instance-selector > .instance-add,
+  html.sb-rail .sb-account-btn {
+    justify-content: center;
+    padding: 0;
+  }
+
+  /* Rail: the connection dot stays visible, on the avatar's lower right edge. */
+  html.sb-rail .sb-account-btn {
+    position: relative;
+  }
+
+  html.sb-rail .sb-account-text {
+    position: absolute;
+    right: 6px;
+    bottom: 8px;
+    flex: none;
+  }
+
+  html.sb-rail .sb-account-meta .status-dot {
+    width: 8px;
+    height: 8px;
+    box-shadow: 0 0 0 2px var(--bg-sidebar);
+  }
+
+  html.sb-rail .nav-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  html.sb-rail .nav-btn {
+    justify-content: center;
+    width: 40px;
+    padding: 0;
+    margin-left: auto;
+    margin-right: auto;
+  }
+
+  html.sb-rail .nav-item-group > .nav-parent {
+    padding-right: 0;
+  }
+
+  /* Every item stays reachable in the rail, whatever the group state. */
+  html.sb-rail .nav-group.collapsed > .nav-group-items {
+    display: block;
+  }
+
+  html.sb-rail .nav-group + .nav-group {
+    margin-top: 16px;
+  }
+
+  html.sb-rail .nav-group-bottom {
+    padding-top: 16px;
+  }
+
+  /* Rail: the count becomes a small dot; the number stays in the accessible name. */
+  html.sb-rail .nav-btn .badge {
+    position: absolute;
+    top: 6px;
+    right: 8px;
+    min-width: 0;
+    width: 7px;
+    height: 7px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    font-size: 0;
+    background: var(--error);
+    box-shadow: 0 0 0 2px var(--bg-sidebar);
+  }
+}
+
+/* ── Drawer (phone width) ──────────────────────────────────────────────── */
+
+.sidebar-toggle {
+  display: none;
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 110;
+  width: 40px;
+  height: 40px;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-dim);
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sidebar-toggle .i {
+  width: 20px;
+  height: 20px;
+}
+
+@media (max-width: 768px) {
+  #sidebar {
+    width: min(280px, 85vw);
+    transform: translateX(-100%);
+    visibility: hidden;
+    transition: transform .2s var(--ease), visibility 0s linear .2s;
+  }
+
+  #sidebar.open {
+    transform: none;
+    visibility: visible;
+    box-shadow: 0 0 0 100vmax rgba(0, 0, 0, 0.5);
+    transition: transform .2s var(--ease);
+  }
+
+  .sidebar-toggle {
+    display: inline-flex;
+  }
+
+  .sidebar-toggle[aria-expanded="true"] {
+    visibility: hidden;
+  }
+
+  .app-main {
+    transition: none;
+  }
+
+  .nav-btn {
+    height: 40px;
+  }
+
+  .nav-sub-toggle {
+    top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #sidebar,
+  #sidebar.open,
+  .app-main,
+  .nav-group-toggle .i,
+  .nav-sub-toggle .i {
+    transition: none;
+  }
+}

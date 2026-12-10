@@ -1,0 +1,13 @@
+{
+  "id": "vault",
+  "name": "Agent Vault",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Credential broker for AI agents. Backed by the agent-vault sidecar (HTTP port 14321). Provides secure credential storage and retrieval for Pydantic AI and Claude Code agents.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/vault",
+  "builtin": true,
+  "frontend": {
+    "nav": null
+  }
+}

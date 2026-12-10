@@ -1,0 +1,10 @@
+{
+  "id": "workspaces",
+  "name": "Workspaces",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Named scopes over the managed instances, owned by an organization.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/workspaces",
+  "builtin": true
+}

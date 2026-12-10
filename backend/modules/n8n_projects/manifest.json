@@ -1,0 +1,10 @@
+{
+  "id": "n8n_projects",
+  "name": "Workspace Projects",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Maps AGD workspaces to n8n team projects on licensed instances: link or create, members, workflow moves.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/workspaces",
+  "builtin": true
+}

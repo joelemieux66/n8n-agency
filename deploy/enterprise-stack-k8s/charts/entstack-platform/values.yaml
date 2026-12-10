@@ -1,0 +1,100 @@
+# Enterprise stack platform chart. Same service map as deploy/enterprise-stack/compose.yaml.
+# Secrets are never in values: install.sh creates the Secret named below before the first install.
+
+domain: ent.example.lan
+timezone: America/New_York
+
+# Release name of the official n8n chart installed next to this one (service names derive from it).
+n8nRelease: entstack-n8n
+
+# Secret holding every credential the stack needs (keys are env names; see install.sh).
+secretName: entstack-platform
+
+images:
+  postgres: postgres:17-alpine
+  redis: redis:7-alpine
+  infisical: infisical/infisical:v0.165.10
+  otel: otel/opentelemetry-collector-contrib:0.118.0
+  agd: agdenterprise:entstack
+  bootstrap: python:3.12-slim
+
+postgres:
+  storage: 20Gi
+  storageClass: ""
+  sharedBuffers: 512MB
+  maxConnections: 200
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+
+redis:
+  n8nMaxMemory: 200mb
+  infisicalMaxMemory: 128mb
+
+infisical:
+  resources:
+    requests: { cpu: 100m, memory: 512Mi }
+    limits: { memory: 1024Mi }
+
+otel:
+  # Where the collector forwards traces: AGD's Observe receiver (bearer AGD_OTEL_TOKEN).
+  exporterTo: http://entstack-agd:3000/api/otel
+  resources:
+    requests: { cpu: 50m, memory: 128Mi }
+    limits: { memory: 512Mi }
+
+agd:
+  imagePullPolicy: IfNotPresent
+  storage: 5Gi
+  storageClass: ""
+  requireAuth: true
+  # Sign-in: "" keeps edge mode (a proxy sets X-Forwarded-User); "local" gives accounts and a sign-in page.
+  # "cloud" is not supported in this release: the app refuses to start with it.
+  authMode: ""
+  # Needed with authMode local: the https URL users open, e.g. https://agd.<domain>.
+  publicUrl: ""
+  eventsRetentionDays: 30
+  otelEnabled: true
+  # Error and message webhooks accept a call without a token. The error handler on n8n sends none.
+  # Add AGD_WEBHOOK_TOKEN to the platform Secret and to n8n's environment, then set this to false.
+  openIngest: true
+  resources:
+    requests: { cpu: 250m, memory: 512Mi }
+    limits: { memory: 1536Mi }
+  # The image runs as uid and gid 10001. fsGroup hands the data volume's group to it where the
+  # storage driver supports that.
+  podSecurityContext:
+    runAsNonRoot: true
+    runAsUser: 10001
+    runAsGroup: 10001
+    fsGroup: 10001
+    fsGroupChangePolicy: OnRootMismatch
+  securityContext:
+    allowPrivilegeEscalation: false
+    capabilities: { drop: [ALL] }
+  # An init container that runs as root once and gives a data volume written by an older image to
+  # uid 10001. Needed on storage that ignores fsGroup (host path volumes, k3s local-path). Set false on a
+  # cluster that forbids root containers, after the first start on this version.
+  fixDataOwnership: true
+
+ingress:
+  className: traefik
+  # Traefik serves its default certificate when no TLS secret is given.
+  tlsSecretName: ""
+  # Traefik only: drop client-sent X-Forwarded-User and Cf-Access-Authenticated-User-Email at the ingress.
+  # Set false when an authenticating proxy in front of the ingress sets them and only that proxy can reach it.
+  # To add an auth middleware of your own, set traefik.ingress.kubernetes.io/router.middlewares in
+  # `annotations` and list <namespace>-entstack-strip-identity@kubernetescrd first. The chart then
+  # leaves that annotation to you.
+  stripIdentityHeaders: true
+  annotations: {}
+
+bootstrap:
+  # Off at first install: n8n must be up first. install.sh flips it on and waits for the Job.
+  enabled: false
+  instanceName: ent-k8s
+  workspaceName: Platform
+  # Register this cluster in AGD and adopt the n8n release (needs the kubeconfig Secret below).
+  adopt: true
+  kubeconfigSecret: entstack-kubeconfig
+  clusterName: ent-k8s

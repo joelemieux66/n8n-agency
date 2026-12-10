@@ -1,0 +1,94 @@
+# machine-readable navigation index, the maintainer does not read this directly
+meta:
+  domain: langgraph_agent
+  last_updated: "2026-09-06"
+  purpose: >
+    Navigation index for the managed LangGraph agent fleet module. n8n Agency
+    operates LangGraph agents the way it operates n8n instances; this module is
+    the runtime, catalog, and dashboard surface for that fleet.
+
+read_first:
+  - path: registry.py
+    note: >
+      Code-defined AgentDef catalog. Each agent = identity + metadata + a pure
+      graph factory (build) + kickoff/initial_state functions. Adding an agent is
+      adding one AgentDef here and nothing else; runner, router, storage, and
+      frontend are agent-agnostic. Heavy langchain/langgraph imports stay INSIDE
+      builder/state functions so the module imports cleanly at boot.
+  - path: runner.py
+    note: >
+      Drives a run: graph.astream -> `langgraph:run` WebSocket events -> SQLite.
+      One event type with a `phase` discriminator (started, tool_call, thinking,
+      tool_result, awaiting_approval, resumed, final, error). HITL: interrupt()
+      parks the live graph in _PAUSED; resume re-enters with Command(resume=...).
+      In-memory checkpointer, so a parked run does not survive a server restart.
+  - path: router.py
+    note: >
+      FastAPI routes at /api/langgraph: GET /agents (catalog cards), POST /triage
+      (kick a run, fire-and-forget), GET/DELETE /runs[/{id}]. Approver identity
+      for HITL is server-derived, never client-asserted.
+  - path: storage.py
+    note: SQLite persistence, one row per run in `langgraph_runs`; `events` JSON replays the full timeline.
+  - path: manifest.json
+    note: Module manifest (nav entry, routes prefix). registry.py is the source of truth for the fleet.
+  - path: agent/
+    note: >
+      Vendored graph subpackage, self-contained with NO backend.* imports. Pure
+      factories (nothing constructed at module scope, boot-safe), portable sync
+      HTTP toolset (tools_http.py + agd_client.py) for standalone use; the
+      dashboard injects tools_local.py instead (async, direct in-process calls).
+  - path: ../../../langgraph.json
+    note: >
+      Repo-root LangGraph Studio config. `langgraph dev` loads graphs from
+      agent/studio.py (error_triage, health_reporter).
+
+hard_rules:
+  - rule: Keep graph factories pure; all side effects (fetch, dedup, publish, stage) are injected as an `effects` dict.
+    ref: registry.py builder functions, agent/*/graph.py
+  - rule: No heavy langgraph/langchain imports at module scope; the `langgraph` pyproject extra may be absent at boot.
+    ref: registry.py and runner.py module docstrings
+  - rule: agent/ stays free of backend.* imports so the Studio import path never drags in the app.
+    ref: agent/ subpackage, __init__.py lazy router (PEP 562)
+  - rule: Missing credentials fail open (dry-run or skip), never crash a run.
+    ref: runner.py key resolution, agent/graph_pipeline_auto.py reviewer
+
+tools_integrations:
+  - name: tools_local.py
+    note: Dashboard-side async tools (errors.collector, n8n_proxy.client, public_api summary) plus REMEDIATION_OPS write path.
+  - name: agent/tools_http.py + agent/agd_client.py
+    note: Portable sync HTTP twin of the local toolset for running the graphs outside the app.
+  - name: LangSmith
+    note: Best-effort trace URL per run; LANGSMITH_TRACING/LANGSMITH_API_KEY, self-disables without a key.
+
+# Verified against registry.py _REGISTRY (insertion order = catalog order), 2026-07-02.
+# Verified against registry.py _REGISTRY (insertion order = catalog order), 2026-09-06.
+fleet:
+  - id: error-triage
+    note: Read-only tool loop over a failing execution; root cause plus suggested fix. Haiku. agent/graph.py.
+  - id: health-reporter
+    note: Parallel fan-out/fan-in fleet sweep, three lenses then synthesize. Haiku. agent/graph_health.py.
+  - id: workflow-auditor
+    note: resolve -> check -> assess. Deterministic checks in agent/audit/checks.py, ranked AuditReport via structured output. Haiku. agent/audit/graph.py.
+  - id: remediator
+    note: HITL, drafts a Code-node fix and applies to n8n dry-run-first with snapshot rollback. Sonnet. agent/graph_remediate.py.
+  - id: incident-pipeline
+    note: Full chain triage -> route -> propose -> HITL approval -> remediate. Sonnet. agent/graph_pipeline.py.
+  - id: autonomous-incident-pipeline
+    note: Human gate swapped for a cross-provider review gate (OpenAI reviewer); Slack escalation. agent/graph_pipeline_auto.py.
+
+archived:
+  - path: Archive/2026-09-06-content-agents/  # on branch archive/pre-cleanup-2026-11-24
+    note: lab-notes, social-poster, blog-writer, geo-auditor. Agenius marketing pipelines; not part of the product.
+  - path: Archive/2026-09-06-fix-proposer/  # on branch archive/pre-cleanup-2026-11-24
+    note: fix-proposer graph (graph_hitl.py). Subsumed by remediator, which proposes first and defaults to dry run.
+
+subdirectories:
+  - path: agent/  # graph variants at the subpackage root
+    note: >
+      graph.py (error triage tool loop + structured report node), report.py
+      (TriageReport), audit/ (checks.py pure checks + graph.py auditor),
+      (TriageReport schema + markdown renderer, shape shared with the Errors
+      view), graph_health.py
+      (parallel health sweep), graph_remediate.py (remediator), graph_pipeline.py
+      (incident pipeline), graph_pipeline_auto.py (autonomous, cross-provider
+      review), plus state.py, prompts.py, studio.py, tools_http.py, agd_client.py.

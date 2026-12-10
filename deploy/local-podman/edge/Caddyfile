@@ -1,0 +1,7 @@
+# Loopback edge for local AGD: asserts the operator identity the way Cloudflare Access would.
+:80 {
+	reverse_proxy agd:3000 {
+		header_up -Cf-Access-Authenticated-User-Email
+		header_up X-Forwarded-User {$AGD_EDGE_USER}
+	}
+}

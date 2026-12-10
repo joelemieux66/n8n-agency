@@ -1,0 +1,116 @@
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: entstack-agd-data
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  accessModes: [ReadWriteOnce]
+  {{- with .Values.agd.storageClass }}
+  storageClassName: {{ . }}
+  {{- end }}
+  resources:
+    requests:
+      storage: {{ .Values.agd.storage }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: entstack-agd
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  selector: {{- include "entstack.selector" "agd" | nindent 4 }}
+  ports:
+    - name: http
+      port: 3000
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: entstack-agd
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  replicas: 1
+  strategy: { type: Recreate }
+  selector:
+    matchLabels: {{- include "entstack.selector" "agd" | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "entstack.selector" "agd" | nindent 8 }}
+    spec:
+      {{- with .Values.agd.podSecurityContext }}
+      securityContext: {{- toYaml . | nindent 8 }}
+      {{- end }}
+      initContainers:
+        - name: wait-postgres
+          image: {{ .Values.images.postgres }}
+          command: ["sh", "-c", "until pg_isready -h entstack-postgres -U postgres; do sleep 2; done"]
+        {{- if .Values.agd.fixDataOwnership }}
+        # Hands a data volume written by an older, root image to uid 10001. A no-op once it is done.
+        - name: data-ownership
+          image: {{ .Values.images.agd }}
+          imagePullPolicy: {{ .Values.agd.imagePullPolicy }}
+          command:
+            - sh
+            - -c
+            - >-
+              if [ -n "$(find /app/data ! -user 10001 -print -quit)" ]; then
+              chown -R 10001:10001 /app/data; fi
+          securityContext: { runAsUser: 0, runAsGroup: 0, runAsNonRoot: false }
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+        {{- end }}
+      containers:
+        - name: agd
+          image: {{ .Values.images.agd }}
+          imagePullPolicy: {{ .Values.agd.imagePullPolicy }}
+          {{- with .Values.agd.securityContext }}
+          securityContext: {{- toYaml . | nindent 12 }}
+          {{- end }}
+          env:
+            - { name: PORT, value: "3000" }
+            - { name: AGD_REQUIRE_AUTH, value: {{ .Values.agd.requireAuth | quote }} }
+            {{- with .Values.agd.authMode }}
+            - { name: AGD_AUTH_MODE, value: {{ . | quote }} }
+            {{- end }}
+            {{- with .Values.agd.publicUrl }}
+            - { name: AGD_PUBLIC_URL, value: {{ . | quote }} }
+            {{- end }}
+            - { name: AGD_TLS_VERIFY, value: "false" }
+            - { name: AGD_N8N_EVENTS_RETENTION_DAYS, value: {{ .Values.agd.eventsRetentionDays | quote }} }
+            - { name: AGD_OTEL_ENABLED, value: {{ .Values.agd.otelEnabled | quote }} }
+            - name: AGD_OTEL_TOKEN
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.secretName }}, key: AGD_OTEL_TOKEN, optional: true }
+            - name: AGD_WEBHOOK_TOKEN
+              valueFrom:
+                secretKeyRef: { name: {{ .Values.secretName }}, key: AGD_WEBHOOK_TOKEN, optional: true }
+            - { name: AGD_OPEN_INGEST, value: {{ .Values.agd.openIngest | quote }} }
+            - { name: INFISICAL_HOST, value: "http://entstack-infisical:8080" }
+            - { name: INFISICAL_ENV, value: prod }
+            - { name: INFISICAL_PATH, value: /agd }
+            - { name: TZ, value: {{ .Values.timezone | quote }} }
+            {{- include "entstack.secretEnv" (dict "name" "AGD_DB_PASSWORD" "secret" .Values.secretName) | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "AGD_ADMIN_TOKEN" "secret" .Values.secretName) | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "SECRET_KEY" "secret" .Values.secretName "key" "AGD_SECRET_KEY") | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "INFISICAL_MACHINE_IDENTITY_CLIENT_ID" "secret" .Values.secretName "key" "INFISICAL_AGD_CLIENT_ID") | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "INFISICAL_MACHINE_IDENTITY_CLIENT_SECRET" "secret" .Values.secretName "key" "INFISICAL_AGD_CLIENT_SECRET") | nindent 12 }}
+            {{- include "entstack.secretEnv" (dict "name" "INFISICAL_PROJECT_ID" "secret" .Values.secretName) | nindent 12 }}
+            - name: DATABASE_URL
+              value: "postgresql://agd:$(AGD_DB_PASSWORD)@entstack-postgres:5432/agd"
+          ports:
+            - { name: http, containerPort: 3000 }
+          volumeMounts:
+            - { name: data, mountPath: /app/data }
+          readinessProbe:
+            httpGet: { path: /api/auth/state, port: http }
+            periodSeconds: 10
+            initialDelaySeconds: 10
+          livenessProbe:
+            httpGet: { path: /api/auth/state, port: http }
+            periodSeconds: 30
+            initialDelaySeconds: 60
+          resources: {{- toYaml .Values.agd.resources | nindent 12 }}
+      volumes:
+        - name: data
+          persistentVolumeClaim:
+            claimName: entstack-agd-data

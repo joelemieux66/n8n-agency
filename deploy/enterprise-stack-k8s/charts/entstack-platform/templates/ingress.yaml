@@ -1,0 +1,46 @@
+# agd + vault hosts. n8n's ingress (editor + webhook paths) comes from the n8n chart.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: entstack-platform
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    {{- $mw := "traefik.ingress.kubernetes.io/router.middlewares" }}
+    {{- if and .Values.ingress.stripIdentityHeaders (eq .Values.ingress.className "traefik") (not (hasKey .Values.ingress.annotations $mw)) }}
+    {{ $mw }}: {{ .Release.Namespace }}-entstack-strip-identity@kubernetescrd
+    {{- end }}
+    {{- with .Values.ingress.annotations }}
+    {{- toYaml . | nindent 4 }}
+    {{- end }}
+spec:
+  ingressClassName: {{ .Values.ingress.className }}
+  {{- with .Values.ingress.tlsSecretName }}
+  tls:
+    - secretName: {{ . }}
+      hosts:
+        - agd.{{ $.Values.domain }}
+        - vault.{{ $.Values.domain }}
+  {{- end }}
+  rules:
+    - host: agd.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: entstack-agd
+                port:
+                  number: 3000
+    - host: vault.{{ .Values.domain }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: entstack-infisical
+                port:
+                  number: 8080

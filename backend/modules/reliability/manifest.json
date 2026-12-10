@@ -1,0 +1,13 @@
+{
+  "id": "reliability",
+  "name": "Reliability",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Per-workflow daily history judged against its own past: stopped running, failing more, running hot, keeps failing.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/reliability",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Reliability", "icon": "activity", "view": "reliability" }
+  }
+}

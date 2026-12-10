@@ -1,0 +1,119 @@
+name: agd-test
+
+# Clean local test rig — separate project, separate volumes, separate ports.
+# Use to validate AgeniusDesk against a fresh stack without touching the
+# running prod-like dashboard on :3000.
+#
+#   docker compose -f docker-compose.test.yml --env-file .env.test up -d
+#
+# Dashboard: http://localhost:3010
+# Infisical: http://localhost:8080  (admin signup on first visit, no preset user)
+#
+# Bootstrap secrets live in .env.test (gitignored). Generate with:
+#   python -c "import secrets; print('ENCRYPTION_KEY=' + secrets.token_hex(16));
+#              print('AUTH_SECRET=' + secrets.token_urlsafe(32));
+#              print('DB_PASSWORD=' + secrets.token_urlsafe(16));
+#              print('SECRET_KEY=' + secrets.token_urlsafe(32))"
+
+services:
+  dashboard:
+    build: .
+    # uid and gid 10001 by default.
+    user: "${AGD_UID:-10001}:${AGD_GID:-10001}"
+    ports:
+      - "127.0.0.1:3010:3000"
+    environment:
+      PORT: "3000"
+      # Local rig on loopback: edge mode with the gate off.
+      AGD_ALLOW_OPEN_EDGE: "true"
+      SECRET_KEY: ${SECRET_KEY}
+      # Point the dashboard at the local Infisical sidecar. Token starts empty —
+      # operator pastes it after creating a service token in the Infisical UI.
+      INFISICAL_HOST: "http://infisical:8080"
+      INFISICAL_TOKEN: ""
+      INFISICAL_PROJECT_ID: ""
+      INFISICAL_ENV: "dev"
+      INFISICAL_PATH: "/agenius/"
+      AGD_TLS_VERIFY: "true"
+      OLLAMA_URL: "http://host.docker.internal:11434"
+      DATABASE_URL: "postgresql://agd:agdtest@postgres:5432/agd"
+    volumes:
+      - agd-test-dashboard-data:/app/data
+      # No engine socket. For the Containers view add: -f docker-compose.docker-socket.yml
+    depends_on:
+      infisical:
+        condition: service_started
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  # Enterprise has no SQLite fallback, so every stack needs a database.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agd
+      POSTGRES_PASSWORD: agdtest
+      POSTGRES_DB: agd
+    volumes:
+      - agd-test-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agd -d agd"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # ── Infisical (self-hosted secret server) ────────────────────────────────
+  # https://infisical.com/docs/self-hosting/deployment-options/docker-compose
+  # Single-node Postgres + Redis + Infisical app on the same compose net.
+  # On first visit to http://localhost:8080 you'll create the org admin.
+  infisical:
+    image: infisical/infisical:latest-postgres
+    environment:
+      ENCRYPTION_KEY: ${ENCRYPTION_KEY}
+      AUTH_SECRET: ${AUTH_SECRET}
+      DB_CONNECTION_URI: "postgres://infisical:${DB_PASSWORD}@infisical-db:5432/infisical?sslmode=disable"
+      REDIS_URL: "redis://infisical-redis:6379"
+      SITE_URL: "http://localhost:8080"
+      TELEMETRY_ENABLED: "false"
+      HTTPS_ENABLED: "false"
+    ports:
+      - "8080:8080"
+    depends_on:
+      infisical-db:
+        condition: service_healthy
+      infisical-redis:
+        condition: service_healthy
+    restart: unless-stopped
+
+  infisical-db:
+    image: postgres:14-alpine
+    environment:
+      POSTGRES_USER: infisical
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+      POSTGRES_DB: infisical
+    volumes:
+      - agd-test-infisical-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U infisical -d infisical"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+  infisical-redis:
+    image: redis:7-alpine
+    volumes:
+      - agd-test-infisical-redis:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    restart: unless-stopped
+
+volumes:
+  agd-test-dashboard-data:
+  agd-test-postgres:
+  agd-test-infisical-db:
+  agd-test-infisical-redis:

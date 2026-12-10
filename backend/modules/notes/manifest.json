@@ -1,0 +1,13 @@
+{
+  "id": "notes",
+  "name": "Notes",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "The Harness: the workspace every agent reads and writes (markdown vault, AGENTS.md, n8n skills) with full-text search and Second Brain integration.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/notes",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Harness", "icon": "file-text", "view": "notes" }
+  }
+}

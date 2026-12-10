@@ -1,0 +1,14 @@
+{
+  "id": "notifications",
+  "name": "Notifications",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Slack and Discord sinks with event-class routing and coalescing.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/notifications",
+  "builtin": true,
+  "secrets_required": [
+    { "key": "SLACK_BOT_TOKEN", "description": "Slack bot token (xoxb-)", "required": false },
+    { "key": "SLACK_WEBHOOK_URL", "description": "Slack incoming webhook, used for every route when no bot token is set", "required": false }
+  ]
+}

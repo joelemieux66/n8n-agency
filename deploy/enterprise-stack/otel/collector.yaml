@@ -1,0 +1,50 @@
+# OTLP in from n8n (native exporter), batched out to AGD's Observe receiver (/api/otel).
+receivers:
+  otlp:
+    protocols:
+      grpc:
+        endpoint: 0.0.0.0:4317
+      http:
+        endpoint: 0.0.0.0:4318
+
+processors:
+  memory_limiter:
+    check_interval: 5s
+    limit_mib: 400
+    spike_limit_mib: 100
+  batch:
+    timeout: 2s
+    send_batch_size: 512
+  resource:
+    attributes:
+      - key: agd.stack
+        value: entstack
+        action: upsert
+      # Deterministic attribution to the AGD instance record (STACK_INSTANCE_NAME).
+      - key: agd.instance.name
+        value: ${env:OTEL_AGD_INSTANCE_NAME}
+        action: upsert
+
+exporters:
+  otlphttp/agd:
+    endpoint: ${env:OTEL_EXPORTER_TO}
+    compression: none
+    headers:
+      Authorization: ${env:OTEL_EXPORTER_AUTH}
+    tls:
+      insecure: true
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 60s
+  debug:
+    verbosity: basic
+
+service:
+  telemetry:
+    metrics:
+      level: basic
+  pipelines:
+    traces:
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlphttp/agd, debug]

@@ -1,0 +1,122 @@
+# Values for the official n8n chart (oci://ghcr.io/n8n-io/n8n-helm-chart/n8n 1.11.0), release entstack-n8n.
+# Same topology as the Compose package: queue mode, one webhook processor, one worker, runner sidecars.
+# install.sh substitutes __DOMAIN__ and __TZ__. Secrets are the entstack-n8n-* Secrets it creates
+# (same names AgeniusDesk's k8s module uses, so the release adopts cleanly).
+
+image:
+  repository: docker.n8n.io/n8nio/n8n
+  tag: "2.37.10"
+
+config:
+  timezone: __TZ__
+  extraEnv:
+    - { name: N8N_SECURE_COOKIE, value: "true" }
+    - { name: N8N_PROXY_HOPS, value: "1" }
+    - { name: N8N_EDITOR_BASE_URL, value: "https://n8n.__DOMAIN__/" }
+    - { name: N8N_PUBLIC_API_DISABLED, value: "false" }
+    - { name: N8N_DIAGNOSTICS_ENABLED, value: "false" }
+    - { name: N8N_VERSION_NOTIFICATIONS_ENABLED, value: "false" }
+    - { name: N8N_LOG_LEVEL, value: info }
+
+secretRefs:
+  existingSecret: entstack-n8n-core
+
+license:
+  enabled: true
+  existingSecret:
+    name: entstack-n8n-license
+    key: license-key
+
+queueMode:
+  enabled: true
+  workerReplicaCount: 1
+  workerConcurrency: 10
+
+webhookProcessor:
+  enabled: true
+  replicaCount: 1
+  disableProductionWebhooksOnMainProcess: true
+
+taskRunners:
+  enabled: true
+  mode: external
+  authToken:
+    existingSecret: entstack-n8n-runners
+    existingSecretKey: auth-token
+  broker:
+    listenAddress: "0.0.0.0"
+    port: 5679
+  nativePythonRunner: true
+  resources:
+    requests: { cpu: 100m, memory: 256Mi }
+    limits: { cpu: "1", memory: 768Mi }
+
+webhook:
+  enabled: true
+  url: "https://n8n.__DOMAIN__"
+
+executions:
+  timeout: -1
+  timeoutMax: 3600
+  data:
+    saveOnError: all
+    saveOnSuccess: all
+    saveOnProgress: false
+    saveManualExecutions: true
+  pruning:
+    enabled: true
+    maxAge: 336
+    maxCount: 10000
+    hardDeleteBuffer: 1
+    hardDeleteInterval: 15
+    softDeleteInterval: 60
+  concurrency:
+    productionLimit: -1
+
+database:
+  type: postgresdb
+  useExternal: true
+  host: entstack-postgres
+  port: 5432
+  database: n8n
+  schema: public
+  user: n8n
+  passwordSecret:
+    name: entstack-n8n-db
+    key: password
+  ssl:
+    enabled: false
+
+redis:
+  enabled: true
+  useExternal: true
+  host: entstack-redis-n8n
+  port: 6379
+  healthCheck:
+    enabled: true
+    port: 5678
+
+persistence:
+  enabled: false
+
+ingress:
+  enabled: true
+  className: traefik
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+  hosts:
+    - host: n8n.__DOMAIN__
+      paths:
+        - path: /
+          pathType: Prefix
+  webhookProcessor:
+    enabled: true
+    className: traefik
+    annotations:
+      traefik.ingress.kubernetes.io/router.entrypoints: websecure
+      traefik.ingress.kubernetes.io/router.tls: "true"
+
+resources:
+  requests: { cpu: 250m, memory: 512Mi }
+  limits: { memory: 1536Mi }

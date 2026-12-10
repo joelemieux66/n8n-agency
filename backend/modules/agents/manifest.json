@@ -1,0 +1,13 @@
+{
+  "id": "agents",
+  "name": "Agent Roster",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Live visualization of Claude Code sub-agents. Captures Agent-tool invocations via PreToolUse/PostToolUse hooks and renders a tree + timeline.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/agents",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Agents", "icon": "network", "view": "agents" }
+  }
+}

@@ -1,0 +1,113 @@
+[project]
+name = "n8n-agency"
+version = "0.1.0"
+description = "n8n Agency, the control plane for n8n operators. Multi-instance n8n management, real-time error tracking, AI-assisted debugging, Code Lab."
+readme = "README.md"
+license = { file = "LICENSE" }
+requires-python = ">=3.11"
+authors = [
+    {name = "n8n Agency contributors"},
+]
+keywords = ["n8n", "dashboard", "workflow", "automation", "monitoring"]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Framework :: FastAPI",
+    "Programming Language :: Python :: 3",
+    "Topic :: System :: Monitoring",
+]
+
+dependencies = [
+    "fastapi>=0.115.0",
+    "uvicorn[standard]>=0.30.0",
+    "httpx>=0.27.0,<1",
+    "asyncpg>=0.30.0",
+    "pydantic-settings>=2.5.0",
+    "websockets>=13.0",
+    "python-multipart>=0.0.9",
+    "cryptography>=42.0.0",
+    "mcp>=2.0,<3",
+    "aiodocker>=0.21.0",
+    "pyyaml>=6",
+    "opentelemetry-proto>=1.25.0",
+    "argon2-cffi>=23.1.0",
+    "authlib>=1.3.0",
+    "joserfc>=1.0.0",
+    "dnspython>=2.6.0",
+    "python3-saml>=1.16.0",
+    "pyotp>=2.9.0",
+    "segno>=1.6.0",
+]
+
+[project.optional-dependencies]
+assistant = [
+    "qdrant-client>=1.12.0",
+    "anthropic>=0.40.0",
+    "openai>=1.50.0",
+    "fastembed>=0.4.0",
+    "pydantic-ai[anthropic,openai]==1.99.0",
+]
+# Pinned to the clean-venv resolution verified 2026-06-11 against
+# pydantic-ai==1.99.0 (shared pydantic v2 / anthropic SDK constraints).
+langgraph = [
+    "langgraph==1.2.4",
+    "langchain-core==1.4.6",
+    "langchain-anthropic==1.4.5",
+    # Cross-provider reviewer (autonomous-incident-pipeline). Range, not exact pin:
+    # lock to the clean-venv resolution against langchain-core==1.4.6 at next rebuild.
+    "langchain-openai>=1.0.0,<2.0.0",
+    "langsmith==0.8.14",
+]
+# Offsite backup sink (S3, R2, B2, Wasabi, MinIO).
+s3 = [
+    "minio>=7.2.0",
+]
+# Private SQLite state for bundled and community modules (the module contract).
+modules = [
+    "aiosqlite>=0.20.0",
+]
+# Bundled youtube-research module: its job store and the inline captions engine.
+youtube = [
+    "aiosqlite>=0.20.0",
+    "yt-dlp>=2025.1.1",
+]
+# Agent chat over Slack Socket Mode.
+slack = [
+    "slack-bolt>=1.21.0",
+    "aiohttp>=3.9.0",
+]
+dev = [
+    "ruff>=0.7.0",
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
+    "respx>=0.21.0",
+    "jsonschema>=4",
+    "minio>=7.2.0",
+    "aiosqlite>=0.20.0",
+]
+
+[project.urls]
+Homepage = "https://github.com/joelemieux66/n8n-agency"
+Issues = "https://github.com/joelemieux66/n8n-agency/issues"
+
+[tool.agency]
+# CE release whose community-module contract this build implements; the installer checks min_app_version against it.
+module_api_version = "0.6.0"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+norecursedirs = ["backend", "frontend", "data", "build", "node_modules", "modules"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 120
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "W"]
+
+[tool.setuptools.packages.find]
+include = ["backend*"]
+
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"

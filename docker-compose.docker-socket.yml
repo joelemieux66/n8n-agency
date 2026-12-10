@@ -1,0 +1,23 @@
+# Opt-in overlay: mounts the container engine socket into the dashboard, for the Containers view
+# and the setup wizard's "Stand up my stack on this host".
+#
+#   docker compose -f docker-compose.yml -f docker-compose.docker-socket.yml up -d --build
+#   (or: podman compose -f docker-compose.yml -f docker-compose.docker-socket.yml up -d --build)
+#
+# Also works on top of docker-compose.test.yml, whose app service has the same name.
+#
+# With the socket the app can start, stop, create and remove every container on this host,
+# which is root on the host. Container routes need an installation administrator. Leave this
+# overlay out and the Containers view reads "Docker is not connected".
+services:
+  dashboard:
+    # The group that owns the socket as the container sees it, added to the app user (uid 10001).
+    # 0 fits Podman. Docker Engine on Linux: set DOCKER_GID to the output of `stat -c %g /var/run/docker.sock`.
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      # Docker or Podman. DOCKER_SOCK names another path, for example a rootless Podman socket.
+      - ${DOCKER_SOCK:-/var/run/docker.sock}:/var/run/docker.sock
+    # Lets the container use the socket on SELinux hosts (Podman machine, Fedora, RHEL).
+    security_opt:
+      - label=disable

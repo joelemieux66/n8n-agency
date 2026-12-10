@@ -1,0 +1,52 @@
+{
+  "id": "youtube-research",
+  "name": "YouTube Research",
+  "version": "0.3.1",
+  "min_app_version": "0.1.0",
+  "description": "Paste a YouTube link, transcribe it (GPU whisper sidecar, captions sidecar, or inline captions), generate a structured breakdown plus optional deep dive, and file it into your notes vault under research/<topic>/.",
+  "author": "AgeniusDesk",
+  "author_url": "https://ageniusdesk.com",
+  "repo": "joelemieux66/n8n-agency",
+  "license": "MIT",
+  "routes_prefix": "/api/youtube-research",
+  "homepage": "https://github.com/joelemieux66/n8n-agency/tree/main/modules/youtube-research",
+  "capabilities": {
+    "network": {
+      "enabled": true,
+      "hosts": ["*.youtube.com", "*.youtu.be", "api.openai.com", "api.anthropic.com", "openrouter.ai"]
+    },
+    "filesystem": { "write_paths": ["research"] },
+    "subprocess": false,
+    "env": [],
+    "host": {
+      "assistant": true,
+      "http": {
+        "enabled": true,
+        "endpoints": [
+          {
+            "id": "whisper",
+            "base_url": "http://youtube-whisper:8096",
+            "methods": ["POST"],
+            "verify_tls": true,
+            "timeout_s": 1800
+          },
+          {
+            "id": "captions",
+            "base_url": "http://youtube-transcribe:8095",
+            "methods": ["POST"],
+            "verify_tls": true,
+            "timeout_s": 120
+          }
+        ]
+      }
+    }
+  },
+  "secrets_required": [
+    { "key": "ANTHROPIC_KEY", "description": "Anthropic API key (if the assistant is set to Anthropic)", "required": false },
+    { "key": "OPEN_AI_KEY", "description": "OpenAI API key (if the assistant is set to OpenAI)", "required": false },
+    { "key": "OPEN_ROUTER_KEY", "description": "OpenRouter API key (if the assistant is set to OpenRouter)", "required": false }
+  ],
+  "frontend": {
+    "nav": { "label": "Research", "icon": "youtube", "view": "research.html" }
+  }
+}

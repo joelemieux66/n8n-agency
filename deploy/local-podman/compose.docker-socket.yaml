@@ -1,0 +1,18 @@
+# Overlay: mounts the Podman socket into n8n Agency at /var/run/docker.sock. On by default in this
+# package: scripts/gen-env.sh writes COMPOSE_FILE=compose.yaml:compose.docker-socket.yaml into .env,
+# so every `podman compose` command here includes it. COMPOSE_FILE=compose.yaml switches it off.
+#
+# With it, the Containers view manages this Podman machine through its Docker-compatible API,
+# and n8n Agency reads the lab n8n's containers (topology, per-role health, the Workers view).
+# That is root on the machine. Container routes need an installation administrator.
+services:
+  agd:
+    # The group that owns the socket as the container sees it, added to the app user (uid 10001).
+    # 0 fits Podman. Docker Engine on Linux: set DOCKER_GID to the output of `stat -c %g /var/run/docker.sock`.
+    group_add:
+      - "${DOCKER_GID:-0}"
+    volumes:
+      # The machine-side socket path, not the ~/.local symlink. Rootless: /run/user/<uid>/podman/podman.sock.
+      - ${PODMAN_SOCK:-/run/user/501/podman/podman.sock}:/var/run/docker.sock
+    security_opt:
+      - label=disable

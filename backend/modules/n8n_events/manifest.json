@@ -1,0 +1,13 @@
+{
+  "id": "n8n_events",
+  "name": "Activity",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "n8n log-streaming ingest: per-instance push events (licensed) or execution poll (Community).",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/n8n/events",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Activity", "icon": "activity", "view": "activity" }
+  }
+}

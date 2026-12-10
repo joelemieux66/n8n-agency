@@ -1,0 +1,22 @@
+# Bindings for the error_triage agent.
+#
+# NOTE: Sprint spec described `source: local` on secrets and `collection`/`readonly`
+# on knowledge, but the locked schema uses `ref: $NAME` (SecretBinding) and
+# `source_id: int` + `mode: read|read_write` (KnowledgeBinding). Using
+# schema-correct fields here. source_id: 1 is a placeholder; update once a
+# knowledge_sources row exists in the production DB.
+
+secrets:
+  - alias: anthropic_api_key
+    ref: $ANTHROPIC_API_KEY
+    scope: chat
+
+mcps: []
+
+knowledge:
+  - alias: errors_recent
+    source_id: 1
+    mode: read
+
+databases: []
+containers: []

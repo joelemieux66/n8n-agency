@@ -1,0 +1,10 @@
+{
+  "id": "n8n_identity",
+  "name": "n8n Identity",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "OIDC and SAML login configuration plus MFA enforcement on licensed n8n instances, over the owner session.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/n8n/identity",
+  "builtin": true
+}

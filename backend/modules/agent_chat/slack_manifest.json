@@ -1,0 +1,46 @@
+{
+  "display_information": {
+    "name": "n8n Agency",
+    "description": "Invoke and approve n8n Agency fleet agents from Slack",
+    "background_color": "#0a3743"
+  },
+  "features": {
+    "bot_user": {
+      "display_name": "n8n Agency",
+      "always_online": true
+    },
+    "slash_commands": [
+      {
+        "command": "/agent",
+        "description": "Invoke any n8n Agency fleet agent",
+        "usage_hint": "[agent-id] <request>",
+        "should_escape": false
+      }
+    ]
+  },
+  "oauth_config": {
+    "scopes": {
+      "bot": [
+        "commands",
+        "chat:write",
+        "chat:write.public",
+        "app_mentions:read",
+        "im:history"
+      ]
+    }
+  },
+  "settings": {
+    "event_subscriptions": {
+      "bot_events": [
+        "app_mention",
+        "message.im"
+      ]
+    },
+    "interactivity": {
+      "is_enabled": true
+    },
+    "socket_mode_enabled": true,
+    "org_deploy_enabled": false,
+    "token_rotation_enabled": false
+  }
+}

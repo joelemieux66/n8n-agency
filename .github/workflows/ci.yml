@@ -1,0 +1,114 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  lint-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: agd
+          POSTGRES_PASSWORD: agdtest
+          POSTGRES_DB: agd_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -e ".[assistant,dev]"
+
+      - uses: astral-sh/setup-uv@v10.3.3
+        with:
+          version: "0.13.9"
+          enable-cache: false
+
+      # Fails when uv.lock or requirements-lock.txt is behind pyproject.toml.
+      - name: Lock files are current
+        run: |
+          uv lock --check
+          bash scripts/lock-export.sh
+          git diff --exit-code -- requirements-lock.txt
+
+      - name: Ruff
+        run: ruff check . --output-format concise
+
+      - name: Pytest
+        env:
+          TEST_DATABASE_URL: postgresql://agd:agdtest@127.0.0.1:55432/agd_test
+        run: pytest -p no:cacheprovider -q
+
+      - name: Pytest (bundled modules)
+        env:
+          AGD_BRIDGE_URL: http://127.0.0.1:9/x
+          AGD_MODULE_DATA_DIR: ${{ runner.temp }}/module-data
+        run: pytest -p no:cacheprovider -q --import-mode=importlib modules
+
+  kubernetes-kind:
+    # Real-cluster check of the Kubernetes deploy target: standalone n8n on kind.
+    # Needs the Postgres service too because the app fixture boots the whole API.
+    runs-on: ubuntu-latest
+    needs: lint-and-test
+
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: agd
+          POSTGRES_PASSWORD: agdtest
+          POSTGRES_DB: agd_test
+        ports:
+          - 55432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: pip install -e ".[assistant,dev]"
+
+      - name: Install helm and kubectl
+        uses: azure/setup-helm@v4
+        with:
+          version: v3.16.4
+
+      - uses: azure/setup-kubectl@v4
+        with:
+          version: v1.31.4
+
+      - name: Create kind cluster
+        uses: helm/kind-action@v1
+        with:
+          cluster_name: agd
+          wait: 120s
+
+      - name: Kubernetes integration test
+        env:
+          TEST_DATABASE_URL: postgresql://agd:agdtest@127.0.0.1:55432/agd_test
+          AGD_TEST_KUBECONFIG: /home/runner/.kube/config
+        run: pytest -p no:cacheprovider -q tests/test_k8s_integration.py

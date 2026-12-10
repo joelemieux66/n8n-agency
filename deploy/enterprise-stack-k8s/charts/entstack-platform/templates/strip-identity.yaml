@@ -1,0 +1,13 @@
+{{- if and .Values.ingress.stripIdentityHeaders (eq .Values.ingress.className "traefik") }}
+# Removes client-sent identity headers on the agd and vault hosts. An empty value deletes the header.
+apiVersion: {{ if .Capabilities.APIVersions.Has "traefik.io/v1alpha1" }}traefik.io/v1alpha1{{ else }}traefik.containo.us/v1alpha1{{ end }}
+kind: Middleware
+metadata:
+  name: entstack-strip-identity
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  headers:
+    customRequestHeaders:
+      X-Forwarded-User: ""
+      Cf-Access-Authenticated-User-Email: ""
+{{- end }}

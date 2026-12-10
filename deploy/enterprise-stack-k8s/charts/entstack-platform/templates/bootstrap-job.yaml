@@ -1,0 +1,56 @@
+{{- if .Values.bootstrap.enabled }}
+# Same bootstrap.py as the Compose package (ConfigMap entstack-bootstrap-script, created by install.sh).
+# One Job per Helm revision so `helm upgrade --set bootstrap.enabled=true` re-runs it; done steps are skipped.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: entstack-bootstrap-state
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+  # Kept when a later upgrade runs with the bootstrap off: it holds the record of finished steps.
+  annotations:
+    helm.sh/resource-policy: keep
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 100Mi
+---
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: entstack-bootstrap-r{{ .Release.Revision }}
+  labels: {{- include "entstack.labels" . | nindent 4 }}
+spec:
+  backoffLimit: 2
+  ttlSecondsAfterFinished: 86400
+  template:
+    metadata:
+      labels: {{- include "entstack.selector" "bootstrap" | nindent 8 }}
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: bootstrap
+          image: {{ .Values.images.bootstrap }}
+          command: ["python", "/bootstrap/bootstrap.py"]
+          envFrom:
+            - configMapRef: { name: entstack-config }
+            - secretRef: { name: {{ .Values.secretName }} }
+          volumeMounts:
+            - { name: script, mountPath: /bootstrap, readOnly: true }
+            - { name: state, mountPath: /state }
+            {{- if .Values.bootstrap.adopt }}
+            - { name: kubeconfig, mountPath: /kubeconfig, readOnly: true }
+            {{- end }}
+      volumes:
+        - name: script
+          configMap:
+            name: entstack-bootstrap-script
+        - name: state
+          persistentVolumeClaim:
+            claimName: entstack-bootstrap-state
+        {{- if .Values.bootstrap.adopt }}
+        - name: kubeconfig
+          secret:
+            secretName: {{ .Values.bootstrap.kubeconfigSecret }}
+        {{- end }}
+{{- end }}

@@ -1,0 +1,13 @@
+{
+  "id": "langgraph_agent",
+  "name": "LangGraph Agent",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Managed LangGraph agent fleet over the n8n instances (error-triage, health-reporter, remediator, incident-pipeline, autonomous-incident-pipeline). Runs in-process with human-in-the-loop approval, streamed live over the dashboard WebSocket.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/langgraph",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "LangGraph", "icon": "git-branch", "view": "agents" }
+  }
+}

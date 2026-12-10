@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sign in · n8n Agency</title>
+<link rel="icon" type="image/svg+xml" href="/brand/n8n-symbol-pink.svg">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/components.css">
+<style>
+  body { display: flex; align-items: center; justify-content: center; min-height: 100vh; margin: 0; }
+  .login-wrap { width: 100%; max-width: 400px; padding: 24px 16px; }
+  .login-logo { display: flex; align-items: center; gap: 8px; justify-content: center; margin-bottom: 20px; }
+  .login-logo img { height: 22px; }
+  .login-logo .logo-product { font-size: 13px; letter-spacing: .08em; text-transform: uppercase; font-family: var(--font-mono); color: var(--text-secondary); }
+  .login-card { padding: 24px; }
+  .login-card h2 { font-size: 18px; margin: 0 0 4px; }
+  .login-card .sub { font-size: 13px; color: var(--text-secondary); margin: 0 0 18px; }
+  .login-card label { display: block; font-size: 12px; color: var(--text-secondary); margin: 12px 0 4px; }
+  .login-card input { width: 100%; box-sizing: border-box; }
+  .login-card .actions { margin-top: 18px; display: flex; flex-direction: column; gap: 10px; }
+  .login-card .btn { width: 100%; }
+  .login-msg { font-size: 13px; margin-top: 12px; min-height: 18px; }
+  .login-msg.err { color: var(--error, #f87171); }
+  .login-msg.ok { color: var(--success, #34d399); }
+  .login-links { display: flex; justify-content: space-between; font-size: 12px; margin-top: 14px; }
+  .login-links a { color: var(--text-secondary); cursor: pointer; text-decoration: none; }
+  .login-links a:hover { color: var(--text-primary); text-decoration: underline; }
+  .logo-light { display: none; }
+  [data-theme$="light"] .logo-dark { display: none; }
+  [data-theme$="light"] .logo-light { display: inline; }
+  .hidden { display: none !important; }
+  .login-social { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+  .login-social .btn { width: 100%; }
+  .login-or { display: flex; align-items: center; gap: 10px; font-size: 11px; color: var(--text-dim); margin-top: 14px; }
+  .login-or::before, .login-or::after { content: ""; flex: 1; border-top: 1px solid var(--border-dim, #333); }
+</style>
+</head>
+<body>
+  <div class="login-wrap">
+    <div class="login-logo">
+      <img class="logo-dark" src="/brand/n8n-lockup-dark.svg" alt="n8n"><img class="logo-light" src="/brand/n8n-lockup-light.svg" alt="n8n">
+      <span class="logo-product">Agency</span>
+    </div>
+    <div class="card login-card" id="login-card">
+      <h2 id="login-title">Sign in</h2>
+      <p class="sub" id="login-sub"></p>
+      <form id="login-form" autocomplete="on" novalidate>
+        <div id="f-org" class="hidden">
+          <label for="org_name">Organization name</label>
+          <input id="org_name" name="org_name" type="text" maxlength="120" autocomplete="organization">
+        </div>
+        <div id="f-name" class="hidden">
+          <label for="display_name">Your name</label>
+          <input id="display_name" name="display_name" type="text" maxlength="120" autocomplete="name">
+        </div>
+        <div id="f-email">
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="username" required>
+        </div>
+        <div id="f-password" class="hidden">
+          <label for="password" id="l-password">Password</label>
+          <input id="password" name="password" type="password" autocomplete="current-password" minlength="12" maxlength="256">
+        </div>
+        <div id="f-code" class="hidden">
+          <label for="code">Authentication code</label>
+          <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="6-digit code or recovery code">
+        </div>
+        <div class="actions">
+          <button class="btn btn-accent" id="submit" type="submit">Continue</button>
+        </div>
+      </form>
+      <div class="actions hidden" id="f-sso">
+        <button class="btn" id="sso-btn" type="button">Continue with SSO</button>
+      </div>
+      <div class="hidden" id="f-social"><div class="login-or">or</div><div class="login-social" id="social-btns"></div></div>
+      <div class="login-msg" id="msg"></div>
+      <div class="login-links">
+        <a id="link-forgot" class="hidden">Forgot password?</a>
+        <a id="link-signup" class="hidden">Create an account</a>
+        <a id="link-breakglass" class="hidden">Owner? Sign in with password</a>
+        <a id="link-back" class="hidden">Back</a>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="/js/login.js"></script>
+</body>
+</html>

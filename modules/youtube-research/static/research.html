@@ -1,0 +1,76 @@
+<div id="ytr-root" style="padding:20px 24px;max-width:1500px;margin:0 auto">
+  <div style="margin-bottom:16px">
+    <h1 style="font-size:20px;font-weight:700;margin:0 0 4px">Research</h1>
+    <p style="color:var(--text-secondary);font-size:13px;margin:0">
+      Drop a YouTube link. It transcribes it (GPU whisper sidecar or captions), writes a structured breakdown
+      into your notes vault under <code>research/&lt;topic&gt;</code>, and can extract a deep-dive panel on top.
+    </p>
+  </div>
+
+  <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center;background:var(--bg-panel);border:1px solid var(--border-dim);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px">
+    <input id="ytr-url" class="input" type="text" placeholder="https://www.youtube.com/watch?v=..." style="flex:1;min-width:280px">
+
+    <div style="display:flex;gap:4px;background:var(--bg-input,rgba(255,255,255,0.04));border:1px solid var(--border-dim);border-radius:var(--radius);padding:3px">
+      <button type="button" class="ytr-depth" data-depth="single" data-active="1" style="cursor:pointer;padding:6px 12px;border:none;border-radius:5px;font-size:12px;font-weight:600;background:var(--accent,#60a5fa);color:#fff">Single pass</button>
+      <button type="button" class="ytr-depth" data-depth="deep" style="cursor:pointer;padding:6px 12px;border:none;border-radius:5px;font-size:12px;font-weight:600;background:transparent;color:var(--text-secondary)">Deep dive</button>
+    </div>
+
+    <select id="ytr-engine" class="input" title="Which transcription engine to try first. Both fall back to the other." style="max-width:150px">
+      <option value="captions">captions</option>
+    </select>
+
+    <select id="ytr-provider" class="input" title="AI provider that writes the breakdown" style="max-width:150px">
+      <option value="">provider</option>
+      <option value="anthropic">Anthropic</option>
+      <option value="openai">OpenAI</option>
+      <option value="openrouter">OpenRouter</option>
+      <option value="ollama">Ollama</option>
+    </select>
+
+    <select id="ytr-model" class="input" title="Model that writes the breakdown" style="max-width:230px">
+      <option value="">model</option>
+    </select>
+
+    <button id="ytr-dest-btn" class="btn btn-sm" title="Research topic folder this run is saved into. Auto-classify picks the best-fit folder." style="max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">Save to: auto-classify</button>
+
+    <button id="ytr-run" class="btn btn-primary">Run</button>
+  </div>
+
+  <div id="ytr-picker" hidden style="background:var(--bg-panel);border:1px solid var(--accent,#60a5fa);border-radius:var(--radius);padding:12px 14px;margin-bottom:16px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;margin-bottom:8px">
+      <div id="ytr-picker-title" style="font-size:13px;font-weight:700">Choose research folder</div>
+      <div id="ytr-picker-crumbs" style="font-size:12px;color:var(--text-secondary);display:flex;gap:4px;flex-wrap:wrap"></div>
+    </div>
+    <div id="ytr-picker-list" style="max-height:260px;overflow-y:auto;border:1px solid var(--border-dim);border-radius:var(--radius)"></div>
+    <div style="display:flex;gap:8px;align-items:center;margin-top:10px;flex-wrap:wrap">
+      <input id="ytr-picker-new" class="input" type="text" placeholder="New folder name" style="max-width:220px">
+      <button id="ytr-picker-create" class="btn btn-sm">Create</button>
+      <span style="flex:1"></span>
+      <button id="ytr-picker-auto" class="btn btn-sm" title="Let the breakdown be classified into the best-fit topic folder">Auto-classify</button>
+      <button id="ytr-picker-cancel" class="btn btn-sm">Cancel</button>
+      <button id="ytr-picker-ok" class="btn btn-sm btn-primary">Save here</button>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:380px 1fr;gap:16px;align-items:start">
+    <div id="ytr-list" style="display:flex;flex-direction:column;gap:8px"></div>
+    <div id="ytr-detail" style="background:var(--bg-panel);border:1px solid var(--border-dim);border-radius:var(--radius);min-height:420px;padding:18px"></div>
+  </div>
+
+  <style>
+    @keyframes ytr-spin { to { transform: rotate(360deg); } }
+    .ytr-spin { animation: ytr-spin 0.8s linear infinite; }
+    .ytr-pick-row { display:flex; align-items:center; gap:8px; padding:8px 12px; cursor:pointer; border-bottom:1px solid var(--border-dim); font-size:13px; }
+    .ytr-pick-row:hover { background:var(--bg-input,rgba(255,255,255,0.04)); }
+    .ytr-crumb { cursor:pointer; color:var(--accent,#60a5fa); }
+    #ytr-detail table { border-collapse:collapse; margin:10px 0; font-size:13px; }
+    #ytr-detail th, #ytr-detail td { border:1px solid var(--border-dim); padding:6px 10px; text-align:left; }
+    #ytr-detail th { background:var(--bg-input,rgba(255,255,255,0.04)); }
+    #ytr-detail h1 { font-size:20px; margin:16px 0 8px; }
+    #ytr-detail h2 { font-size:16px; margin:18px 0 6px; border-bottom:1px solid var(--border-dim); padding-bottom:4px; }
+    #ytr-detail h3 { font-size:14px; margin:12px 0 4px; }
+    #ytr-detail pre { background:var(--bg-input,rgba(255,255,255,0.04)); padding:10px 12px; border-radius:6px; overflow-x:auto; }
+    #ytr-detail code { font-family:var(--font-mono); font-size:12px; }
+    #ytr-detail a { color:var(--accent,#60a5fa); }
+  </style>
+</div>

@@ -1,0 +1,82 @@
+# Read-only cluster access for n8n Agency (Settings > Targets, auth: kubeconfig).
+#
+# Two parts:
+#   1. Cluster-wide reads the Targets page and per-role health need (pods, namespaces, workloads,
+#      ingresses, nodes). No Secrets.
+#   2. Per release namespace: get/list Secrets, because Helm keeps each release's state in Secrets
+#      (sh.helm.release.v1.<release>.v<N>). Without it Agency cannot list releases or show history.
+#      This also lets the account read every other Secret in that namespace (the n8n encryption key,
+#      database passwords), so grant it only in namespaces that hold n8n releases. Repeat the Role and
+#      RoleBinding for each one (see docs/runbooks/k8s-read-only-access.md).
+#
+# Agency lists releases with `helm list -A` and, when that is forbidden, namespace by namespace,
+# skipping namespaces it may not read (backend/modules/k8s_mgr/helm.py list_releases).
+# Nothing here allows a write: deploy, upgrade, rollback and uninstall need a different account.
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: agency-reader
+  namespace: kube-system
+  labels:
+    app.kubernetes.io/managed-by: n8n-agency
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: agency-reader
+  labels:
+    app.kubernetes.io/managed-by: n8n-agency
+rules:
+  - apiGroups: [""]
+    resources: [pods, namespaces, nodes]
+    verbs: [get, list]
+  - apiGroups: [apps]
+    resources: [deployments, statefulsets]
+    verbs: [get, list]
+  - apiGroups: [networking.k8s.io]
+    resources: [ingresses]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: agency-reader
+  labels:
+    app.kubernetes.io/managed-by: n8n-agency
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: agency-reader
+subjects:
+  - kind: ServiceAccount
+    name: agency-reader
+    namespace: kube-system
+---
+# One per release namespace. Replace RELEASE_NAMESPACE, or use the loop in the runbook.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: agency-reader-helm
+  namespace: RELEASE_NAMESPACE
+  labels:
+    app.kubernetes.io/managed-by: n8n-agency
+rules:
+  - apiGroups: [""]
+    resources: [secrets]
+    verbs: [get, list]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: agency-reader-helm
+  namespace: RELEASE_NAMESPACE
+  labels:
+    app.kubernetes.io/managed-by: n8n-agency
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: agency-reader-helm
+subjects:
+  - kind: ServiceAccount
+    name: agency-reader
+    namespace: kube-system

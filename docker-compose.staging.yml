@@ -1,0 +1,41 @@
+name: agdenterprise-staging
+
+services:
+  # Enterprise has no SQLite fallback, so every stack needs a database.
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: agd
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+      POSTGRES_DB: agd
+    volumes:
+      - postgres-data-staging:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U agd -d agd"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    restart: unless-stopped
+
+  # Published on every interface. .env.staging must set AGD_AUTH_MODE=local or AGD_REQUIRE_AUTH=true:
+  # edge mode with the gate off refuses to start.
+  dashboard:
+    build: .
+    # uid and gid 10001 by default. An older, root-owned volume: see docs/upgrading.md.
+    user: "${AGD_UID:-10001}:${AGD_GID:-10001}"
+    ports:
+      - "3001:3000"
+    env_file:
+      - .env.staging
+    environment:
+      DATABASE_URL: postgresql://agd:${POSTGRES_PASSWORD}@postgres:5432/agd
+    volumes:
+      - dashboard-data-staging:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  dashboard-data-staging:
+  postgres-data-staging:

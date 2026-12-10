@@ -1,0 +1,24 @@
+# Fleet simulator: one container answering as up to ~1000 n8n instances, for demos and
+# load checks at fleet scale. Not published on the host; the dashboard reaches it on the
+# compose network. Start with:
+#   docker compose -f docker-compose.yml -f docker-compose.fleet-sim.yml up -d fleet-sim
+# then register instances with scripts/fleet-sim.sh. Guide: docs/fleet-simulator.md.
+services:
+  fleet-sim:
+    image: agdenterprise-dashboard:latest   # reuses the dashboard image (FastAPI + uvicorn); no build of its own
+    user: "${AGD_UID:-10001}:${AGD_GID:-10001}"
+    entrypoint: []
+    command: ["python", "-m", "uvicorn", "fleet_sim:app", "--app-dir", "/sim", "--host", "0.0.0.0",
+              "--port", "5678", "--log-level", "warning", "--no-access-log"]
+    environment:
+      SIM_DB: /app/data/fleet.db
+      SIM_LATENCY_MS: "${SIM_LATENCY_MS:-15-60}"
+    volumes:
+      - ./services/fleet-sim:/sim:ro
+      - fleet-sim-data:/app/data   # the image owns /app/data: a new volume starts writable for uid 10001
+    expose:
+      - "5678"
+    restart: unless-stopped
+
+volumes:
+  fleet-sim-data:

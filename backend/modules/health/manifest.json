@@ -1,0 +1,9 @@
+{
+  "id": "health",
+  "name": "Health",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Per-role readiness for managed n8n instances across Docker, Kubernetes, and external runtimes.",
+  "author": "AgeniusDesk",
+  "builtin": true
+}

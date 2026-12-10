@@ -1,0 +1,5 @@
+[project]
+name = "youtube-transcribe"
+version = "0.1.0"
+description = "Local YouTube transcript service for AgeniusDesk. yt-dlp + youtube-transcript-api wrapped in a tiny FastAPI."
+requires-python = ">=3.11"

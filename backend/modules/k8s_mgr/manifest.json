@@ -1,0 +1,29 @@
+{
+  "id": "k8s_mgr",
+  "name": "Kubernetes",
+  "version": "0.1.0",
+  "min_app_version": "0.1.0",
+  "description": "Kubernetes deploy target for n8n: registered clusters, values for the official n8n Helm chart, helm upgrade/rollback/uninstall, release status. Needs helm and kubectl in the image.",
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/k8s",
+  "builtin": true,
+  "capabilities": {
+    "network": {
+      "enabled": true,
+      "hosts": []
+    },
+    "filesystem": {
+      "write_paths": [
+        "clusters.json",
+        "k8s",
+        "template_state"
+      ]
+    },
+    "subprocess": true,
+    "docker": false,
+    "env": [
+      "PATH",
+      "KUBECONFIG"
+    ]
+  }
+}

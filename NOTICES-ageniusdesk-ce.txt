@@ -1,0 +1,123 @@
+Third-party notice: AgeniusDesk CE (ageniusdesk-ce)
+
+Parts of this repository are vendored from AgeniusDesk CE
+(https://github.com/Mfrostbutter/ageniusdesk-ce), version 0.6.0,
+commit c9e8f191a3750b797ebfcd5b618f3df5f19d228d, which is distributed
+under the MIT License reproduced below. The vendored paths, and whether
+each was copied verbatim or adapted, are listed in PORT-MANIFEST.md.
+
+Vendored paths (2026-09-06):
+  backend/module_registry.py
+  backend/modules/__init__.py
+  backend/modules/modules/
+  backend/modules/_runtime/
+  agd_module_worker/
+  backend/audit.py
+  backend/net.py
+  backend/modules/assistant/completion.py
+  backend/modules/assistant/workspace_tools.py (adapted)
+  backend/modules/assistant/approvals.py
+  backend/modules/assistant/mcp_client.py, backend/modules/assistant/providers.py,
+    backend/modules/assistant/router.py (adapted in part)
+  backend/modules/langgraph_agent/vault_agents.py (adapted)
+  backend/modules/langgraph_agent/router.py, registry.py, tools_local.py, runner.py
+    (adapted in part)
+  frontend/js/components/tool-approval.js
+  frontend/js/views/codelab.js (adapted)
+  tests/js/tool_approval_check.mjs, tests/test_tool_approval_frontend.py,
+    tests/test_assistant_tool_gate.py (adapted)
+  backend/modules/notes/skills_seed.py
+  backend/skills_seed/ (n8n-skills by czlonkowski, MIT, as vendored by CE;
+    its LICENSE-n8n-skills.txt, NOTICES-n8n-skills.txt, and NOTICES-APACHE-2.0.txt
+    travel with the directory and into every seeded workspace)
+  backend/modules/notes/storage.py, backend/modules/assistant/baseline/loader.py,
+    backend/modules/assistant/baseline/seed.py (adapted in part)
+  frontend/js/community-modules.js
+  frontend/js/views/settings-modules.js
+  frontend/js/lib/html.js
+  tests/test_module_security.py, tests/test_docker_capability_scanner.py,
+  tests/test_module_runtime.py, tests/test_module_worker.py,
+  tests/test_host_bridge.py, tests/test_http_bridge.py,
+  tests/test_worker_identity.py, tests/test_fleet_contrib.py,
+  tests/test_proxmox_bridge_contract.py, tests/test_modules_rbac.py
+
+Vendored 2026-09-25 from commit cfafe5deca87c4ce2913604580f65dcf84d7dea6 (Observe):
+  backend/modules/observability/ (adapted: Postgres, route-level ingest auth, workspace scope)
+  backend/modules/n8n_proxy/coverage.py
+  backend/modules/n8n_proxy/client.py, router.py, backend/modules/errors/collector.py,
+    backend/modules/insights/aggregator.py (adapted in part)
+  backend/ratelimit.py (adapted)
+  frontend/js/views/observability.js, frontend/js/components/trace-waterfall.js (adapted)
+  docs/architecture/silent-failure-detection.md, docs/architecture/instance-attribution.md,
+    docs/media/silent-failures/, four observability specs under docs/specs/
+  tests/test_otel_receiver.py, test_health_detection.py, test_health_deadman.py,
+    test_instance_map.py, test_trace_backfill.py, test_trace_backfill_paths.py,
+    test_backfill_api.py, tests/fixtures/execution_25173_raw.json,
+    tests/fixtures/trace_25173_real_spans.json (adapted)
+
+Vendored 2026-09-27 from commit cfafe5deca87c4ce2913604580f65dcf84d7dea6 (Backups):
+  backend/scheduler.py
+  backend/modules/backups/ (adapted: workspace-scoped list, audit lines)
+  backend/modules/n8n_proxy/client.py export_all_workflows_for (adapted in part)
+  frontend/js/views/backup.js
+  tests/test_backups.py (adapted)
+
+Vendored 2026-09-27 from commit cfafe5deca87c4ce2913604580f65dcf84d7dea6 (Fleet Health, error handler, instances):
+  backend/modules/n8n_proxy/client.py, router.py, backend/modules/errors/router.py (adapted in part)
+  backend/n8n_workflows/global-error-handler.json
+  backend/webhook_guard.py (adapted from main.py)
+  frontend/js/views/fleet-health.js (adapted), frontend/js/views/settings.js (adapted in part)
+  tests/test_fleet_health.py, test_coverage_warning.py, test_error_handler_install.py,
+    test_error_handler_contract.py, test_instance_rename_rotate.py (adapted),
+    tests/fixtures/error_trigger_payload.json
+
+Vendored 2026-09-27 from commit cfafe5deca87c4ce2913604580f65dcf84d7dea6 (cards, lookback, agents, MCP):
+  frontend/js/error-prefs.js
+  backend/modules/langgraph_agent/tools_mcp.py (adapted from agent_fleet/tools_mcp.py)
+  backend/module_registry.py, backend/modules/_runtime/http_bridge.py, frontend/js/views/dashboard.js,
+    errors.js, settings.js, backend/modules/errors/collector.py, backend/modules/langgraph_agent/runner.py,
+    backend/modules/public_api/router.py, backend/modules/assistant/mcp_client.py,
+    backend/modules/dashboard_mcp/server.py (adapted in part)
+
+Vendored 2026-09-27 from commit cfafe5deca87c4ce2913604580f65dcf84d7dea6 (onboarding, ticket sink):
+  frontend/js/components/coachmarks.js, getstarted.js, connect-n8n-guide.js, error-handler-prompt.js
+  frontend/js/onboarding/ (tours.js adapted)
+  backend/modules/ticket_sink/ (adapted: TLS helper, workspace scope, viewer role, audit)
+  backend/migrations/011_ticket_sink.sql (adapted from database.py)
+  frontend/css/components.css, frontend/js/app.js, wizard.js, views/dashboard.js, views/settings.js,
+    backend/modules/errors/collector.py (adapted in part)
+
+Also vendored, from AgeniusDesk Community Modules
+(https://github.com/Mfrostbutter/ageniusdesk-community-modules), commit
+476b0e2c060b2ef5f6d64138e1a38d1438b0b844, under the same MIT License:
+  modules/proxmox/ (manifest min_app_version adapted)
+  modules/youtube-research/ (adapted: engines, http endpoints, folder picker, Postgres import)
+  modules/_template/_host.py (adapted)
+  modules/README.md, modules/AI-SETUP-PROMPT.md (adapted)
+
+The rest of this repository is licensed under the Sustainable Use License
+(see LICENSE).
+
+----------------------------------------------------------------------
+
+MIT License
+
+Copyright (c) 2026 Michael Frostbutter / Agenius AI Labs
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

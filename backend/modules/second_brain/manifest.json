@@ -1,0 +1,14 @@
+{
+  "id": "second_brain",
+  "name": "Second Brain",
+  "version": "2.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Search over local notes, errors and messages, plus Qdrant collections when configured.",
+  "deprecated": false,
+  "author": "AgeniusDesk",
+  "routes_prefix": "/api/second-brain",
+  "builtin": true,
+  "secrets_required": [
+    { "key": "QDRANT_API_KEY", "description": "Qdrant API key (optional if unauth)", "required": false }
+  ]
+}

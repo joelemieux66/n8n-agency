@@ -1,0 +1,39 @@
+{{- range $r := list (dict "name" "redis-n8n" "mem" .Values.redis.n8nMaxMemory) (dict "name" "redis-infisical" "mem" .Values.redis.infisicalMaxMemory) }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: entstack-{{ $r.name }}
+  labels: {{- include "entstack.labels" $ | nindent 4 }}
+spec:
+  selector: {{- include "entstack.selector" $r.name | nindent 4 }}
+  ports:
+    - name: redis
+      port: 6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: entstack-{{ $r.name }}
+  labels: {{- include "entstack.labels" $ | nindent 4 }}
+spec:
+  replicas: 1
+  selector:
+    matchLabels: {{- include "entstack.selector" $r.name | nindent 6 }}
+  template:
+    metadata:
+      labels: {{- include "entstack.selector" $r.name | nindent 8 }}
+    spec:
+      containers:
+        - name: redis
+          image: {{ $.Values.images.redis }}
+          args: ["redis-server", "--save", "", "--appendonly", "no", "--maxmemory", {{ $r.mem | quote }}, "--maxmemory-policy", "noeviction"]
+          ports:
+            - { name: redis, containerPort: 6379 }
+          readinessProbe:
+            exec: { command: ["redis-cli", "ping"] }
+            periodSeconds: 5
+          resources:
+            requests: { cpu: 50m, memory: 64Mi }
+            limits: { memory: 384Mi }
+{{- end }}

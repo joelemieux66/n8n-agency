@@ -1,0 +1,13 @@
+{
+  "id": "n8n_templates",
+  "name": "Workflow Templates",
+  "version": "1.0.0",
+  "min_app_version": "0.1.0",
+  "description": "Versioned workflow templates rolled out to many n8n instances and instance groups, with per-copy sync status and field-level diffs against the template.",
+  "author": "n8n Agency",
+  "routes_prefix": "/api/templates",
+  "builtin": true,
+  "frontend": {
+    "nav": { "label": "Templates", "icon": "layers", "view": "templates" }
+  }
+}
