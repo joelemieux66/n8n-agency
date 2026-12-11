@@ -75,5 +75,7 @@ the merge gate below are not enforced by GitHub: the gate is a script, so run it
   at the PR's base, and the gate takes the required checks and the reviewers the change needs from the base too. The
   gate's code is whatever runs, so run the gate from an up-to-date `main` checkout. If the PR changes the gate's own
   scripts and you run it from the branch, it refuses until you have read that diff and pass `--gate-change "<why>"`.
+  A file renamed out of the kit counts as a kit change: the gate reads each renamed file's old path too.
+- The gate refuses a PR of more than 3000 files, the most GitHub lists. Split it.
 - A squash merge makes a new commit on `main`, so the record (keyed by the PR's head) does not name `main`'s commit.
   The PR links the two.
