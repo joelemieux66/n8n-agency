@@ -25,7 +25,7 @@ const repo = repoArg || gh("repo", "view", "--json", "nameWithOwner").nameWithOw
 const [owner, name] = repo.split("/");
 
 const reasons = [];
-const view = gh("pr", "view", pr, "--repo", repo, "--json", "state,isDraft,mergeable,statusCheckRollup,headRefOid,baseRefOid,title,body,commits");
+const view = gh("pr", "view", pr, "--repo", repo, "--json", "state,isDraft,mergeable,statusCheckRollup,headRefOid,baseRefOid,title,body,commits,changedFiles");
 if (view.state !== "OPEN") reasons.push(`the PR is ${view.state.toLowerCase()}`);
 if (view.isDraft) reasons.push("the PR is a draft");
 if (view.mergeable === "CONFLICTING") reasons.push("the PR has merge conflicts");
@@ -34,6 +34,8 @@ else if (view.mergeable !== "MERGEABLE") reasons.push(`GitHub has not worked out
 // The PR's diff, and the kit it is judged by: the base's when the PR changes the kit.
 // Every path the PR touches, with the old name of each renamed file, so a file moved out of the kit still counts.
 const files = [...new Set(execFileSync("gh", ["api", "--paginate", `repos/${repo}/pulls/${pr}/files`, "--jq", ".[] | .filename, (.previous_filename // empty)"], { encoding: "utf8" }).split("\n").filter(Boolean))];
+// GitHub's file list stops at 3000 files without an error: refuse rather than judge a PR by part of its diff.
+if (typeof view.changedFiles === "number" && view.changedFiles > 3000) reasons.push(`the PR changes ${view.changedFiles} files, more than GitHub lists (3000): split it`);
 const R = require("./review-record.js");
 const kitChanged = files.some((f) => f.startsWith(".github/claude-agents/"));
 if (kitChanged) {
