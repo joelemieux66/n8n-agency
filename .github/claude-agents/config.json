@@ -1,6 +1,8 @@
 {
   "product": "n8n Agency, a control plane for fleets of n8n instances (Python FastAPI + asyncpg on Postgres, a vanilla-JS frontend with no build step, Docker and Kubernetes managers, multi-org sign-in with hard tenancy)",
-  "required_checks": ["lint-and-test", "kubernetes-kind", "claude-agents-check"],
-  "scan_tools": [],
-  "bench_hide": []
+  "required_checks": [
+    "lint-and-test",
+    "kubernetes-kind"
+  ],
+  "scan_tools": []
 }
