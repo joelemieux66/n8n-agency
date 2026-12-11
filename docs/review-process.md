@@ -61,9 +61,10 @@ the merge gate below are not enforced by GitHub: the gate is a script, so run it
 
 - The record lives in this clone's `.git` folder. Another machine or a fresh clone has none, so review again there.
 - Small PRs get better reviews. A 3-file change gets a closer read than a 22-file one.
-- `bugs` and `tenancy` watch the backend, modules and frontend only; `migrations` only the schema files. For a change
-  elsewhere (deploy files, CI, the review kit) `security` and `docs` still run; ask for another reviewer by name if
-  it matters.
+- Each reviewer runs only on the paths in its file: `bugs` on `backend/`, `modules/`, `agd_module_worker/` and
+  `frontend/js/`; `tenancy` on `backend/` and `modules/`; `migrations` on `backend/migrations/`, `backend/db.py`,
+  `backend/database.py` and `backend/state_store.py`. `docs` runs on every change and `security` on most. For a change
+  elsewhere (tests, the review kit's scripts) ask for another reviewer by name if it matters.
 - A change to `.github/claude-agents/` cannot weaken its own review: `change-review` builds its briefs from the kit
   at the PR's base, and the gate takes the required checks and the reviewers the change needs from the base too. The
   gate's code is whatever runs, so run the gate from an up-to-date `main` checkout. If the PR changes the gate's own
