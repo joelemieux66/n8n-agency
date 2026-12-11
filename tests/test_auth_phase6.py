@@ -327,6 +327,7 @@ async def test_local_single_org_stays_fleet_wide_and_imports_the_file(c, test_db
     r = await c.post("/api/workspaces", json={"name": "Ops"})
     assert r.status_code == 200 and r.json()["workspace"]["org_id"] == "default"
     # A second org appears: now the default org's view narrows to its own workspaces.
+    await _org(test_db, "o_other")
     await workspace_records.create(test_db, org_id="o_other", name="Theirs", workspace_id="ws_theirs")
     _inst("n8n-3", "ws_theirs")
     assert [i["id"] for i in (await c.get("/api/n8n/instances")).json()["instances"]] == ["n8n-1", "n8n-2"]
@@ -345,10 +346,16 @@ async def test_edge_mode_is_unchanged(client, monkeypatch):
     assert (await client.get("/api/messages")).json()["messages"][0]["org_id"] == "default"
 
 
+async def _org(db, org_id: str) -> None:
+    """A bare org row: workspaces.org_id references orgs(id) since migration 032."""
+    await db.execute("INSERT INTO orgs (id, slug, name, plan) VALUES (?, ?, ?, 'license')", (org_id, org_id, org_id))
+
+
 @pytest.mark.parametrize("ws_id", ["default", "ws_acme"])
 async def test_workspace_visibility_is_unrestricted_without_a_session(test_db, ws_id):
     from backend.workspaces import set_org, workspace_visible
 
+    await _org(test_db, "o_x")
     await workspace_records.create(test_db, org_id="o_x", name="Acme")
     set_org(None)
     assert workspace_visible(ws_id)

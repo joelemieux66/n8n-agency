@@ -487,6 +487,30 @@ async def _instance_health(inst: dict, exec_limit: int = 50) -> tuple[dict[str, 
     return out, complete
 
 
+# Fleet health follows n8n's cursor at most this many pages of 250 per list.
+_HEALTH_MAX_PAGES = 20
+# Execution statuses that count as a failed run.
+_FAILED_STATUSES = ("error", "crashed")
+
+
+async def _health_pages(client, url: str, headers: dict, limit: int) -> tuple[int, list[dict]]:
+    """Read up to `limit` items of an n8n list endpoint, following `nextCursor`. Returns (status, items);
+    a non-200 on the first page returns that status and no items, on a later page it stops there."""
+    items: list[dict] = []
+    params: dict[str, Any] = {"limit": min(limit, 250)}
+    for page in range(_HEALTH_MAX_PAGES):
+        r = await client.get(url, headers=headers, params=params)
+        if r.status_code != 200:
+            return (r.status_code, []) if page == 0 else (200, items)
+        body = r.json() or {}
+        items.extend(body.get("data", []) or [])
+        cursor = body.get("nextCursor")
+        if not cursor or len(items) >= limit:
+            break
+        params = {"limit": min(limit - len(items), 250), "cursor": cursor}
+    return 200, items[:limit]
+
+
 async def _instance_health_read(inst: dict, exec_limit: int, out: dict[str, Any], url: str, headers: dict) -> bool:
     """The body of `_instance_health`: fills `out` in place, returns `complete`."""
     from backend.net import tls_verify_for_instance
@@ -495,23 +519,22 @@ async def _instance_health_read(inst: dict, exec_limit: int, out: dict[str, Any]
     try:
         # Targets `inst`, not the active instance, so TLS resolves against it.
         async with guarded_client(timeout=TIMEOUT, verify=tls_verify_for_instance(inst)) as client:
-            wf = await client.get(f"{url}/api/v1/workflows", headers=headers, params={"limit": 250})
-            if wf.status_code != 200:
-                out["error"] = "auth" if wf.status_code in (401, 403) else f"HTTP {wf.status_code}"
+            wf_status, wfs = await _health_pages(
+                client, f"{url}/api/v1/workflows", headers, _HEALTH_MAX_PAGES * 250)
+            if wf_status != 200:
+                out["error"] = "auth" if wf_status in (401, 403) else f"HTTP {wf_status}"
                 return False
-            wfs = (wf.json() or {}).get("data", []) or []
             out["reachable"] = True
             out["workflows_total"] = len(wfs)
             out["workflows_active"] = sum(1 for w in wfs if w.get("active"))
             names = {str(w.get("id", "")): w.get("name", "Unknown") for w in wfs}
 
-            ex = await client.get(f"{url}/api/v1/executions", headers=headers, params={"limit": min(exec_limit, 250)})
-            exec_ok = ex.status_code == 200
-            execs = ((ex.json() or {}).get("data", []) or []) if exec_ok else []
+            ex_status, execs = await _health_pages(client, f"{url}/api/v1/executions", headers, max(exec_limit, 1))
+            exec_ok = ex_status == 200
             out["exec_total"] = len(execs)
             err_by_wf: dict[str, int] = {}
             for e in execs:
-                if e.get("status") == "error":
+                if e.get("status") in _FAILED_STATUSES:
                     out["exec_error"] += 1
                     wid = str(e.get("workflowId", ""))
                     err_by_wf[wid] = err_by_wf.get(wid, 0) + 1

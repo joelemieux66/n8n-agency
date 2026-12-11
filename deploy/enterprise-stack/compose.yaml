@@ -294,6 +294,8 @@ services:
       PORT: "3000"
       AGD_REQUIRE_AUTH: "true"
       AGD_ADMIN_TOKEN: ${AGD_ADMIN_TOKEN}
+      # Edge headers count only with the proxy's secret, so other containers on `app` cannot assert an identity.
+      AGD_EDGE_SECRET: ${AGD_EDGE_SECRET:-}
       SECRET_KEY: ${AGD_SECRET_KEY}
       AGD_TLS_VERIFY: "false"
       AGD_N8N_EVENTS_RETENTION_DAYS: "30"
@@ -337,6 +339,7 @@ services:
       - "443:443"
     environment:
       STACK_DOMAIN: ${STACK_DOMAIN}
+      AGD_EDGE_SECRET: ${AGD_EDGE_SECRET:-}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy-data:/data

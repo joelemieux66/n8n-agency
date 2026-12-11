@@ -70,7 +70,7 @@ docker compose cp proxy:/data/caddy/pki/authorities/local/root.crt ./entstack-ro
 - Scripts and the bootstrap authenticate with `Authorization: Bearer <AGD_ADMIN_TOKEN>`.
 - The browser UI does not send that bearer. For browser use, either put an authenticating proxy in front that sets `X-Forwarded-User` (and list admins in `AGD_EDGE_ADMINS`), or run local mode by adding `AGD_AUTH_MODE: local` and `AGD_PUBLIC_URL: https://agd.<domain>` to the `agd` service environment. See `docs/security.md`.
 - The shipped `caddy/Caddyfile` removes `X-Forwarded-User` and `Cf-Access-Authenticated-User-Email` from every request to `agd.<domain>`, so a client cannot assert an identity. To authenticate at Caddy, add a `forward_auth` step inside the `route` block, after the two `request_header` lines. A proxy in front of Caddy that sets one of those headers has it removed too: delete the matching line only when nothing but that proxy can reach Caddy.
-- Any container on the `app` network can still call `agd:3000` directly with its own header. Local mode does not trust the header at all.
+- Any container on the `app` network can call `agd:3000` directly, but its own identity header does not count: Caddy adds `X-AGD-Edge-Secret` with the value of `AGD_EDGE_SECRET`, and the app trusts an identity header only on a request that carries it. A `.env` made before this setting has no `AGD_EDGE_SECRET` line; add `AGD_EDGE_SECRET=__gen__` and run `scripts/gen-env.sh`, or the header is trusted from any container as before. Local mode does not trust the header at all.
 
 ## Verify
 

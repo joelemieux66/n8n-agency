@@ -9,7 +9,7 @@ n8n Agency keeps its state in PostgreSQL. Since 2026-11-24 (migration 026) that 
 | Item | Value |
 |---|---|
 | Connection | `DATABASE_URL`, else assembled from parts (`backend/db.py`). asyncpg pool |
-| Migrations | Numbered SQL files in `backend/migrations/`, `000` to `031`, applied in ascending order at startup by `backend.db.run_migrations()`. Each file runs in one transaction |
+| Migrations | Numbered SQL files in `backend/migrations/`, `000` to `032`, applied in ascending order at startup by `backend.db.run_migrations()`. Each file runs in one transaction |
 | Ledger | `schema_migrations (version, name, applied_at)`, created by the runner |
 | Idempotency | Forward files use `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `ON CONFLICT DO NOTHING` |
 | Rollbacks | Every forward file has an `NNN_rollback.sql`. The runner never runs them; they are for manual use |
@@ -52,6 +52,7 @@ n8n Agency keeps its state in PostgreSQL. Since 2026-11-24 (migration 026) that 
 | `029_rollout_exclusion.sql` | `template_rollouts.heartbeat_at`; halts all but the newest `running` rollout per template (their unfinished targets fail); partial unique index `uq_template_rollouts_one_active` allows one `running` or `rolling_back` rollout per template |
 | `030_template_bundles.sql` | `workflow_template_versions.members` and `.tables`, `workflow_templates.bundle`, `template_links.bundle_state` (template bundles); `promotion_run_items.seq` (write order, for newest-first rollback of bundle runs; NULL on rows written before 030) |
 | `031_template_projects.sql` | `template_links.project_id` / `.project_name` (one copy per template, instance and project), `template_rollout_targets.project_id` / `.project_name`, `instance_group_members.project_id` / `.project_name` (key now `(group_id, instance_id, project_id)`), `workflow_templates.source_project_id` |
+| `032_org_foreign_keys.sql` | Foreign keys from `org_id` to `orgs(id)` on `workspaces`, `ingest_tokens`, `instance_groups`, `workflow_templates` and `template_rollouts`, added `NOT VALID`: new and changed rows are checked, rows already there are not |
 
 The 015 drop is guarded per table. A table is treated as the 001 shape when it has a column the new table lacks (`users.username`, `sessions.refresh_token_hash`, `api_keys.user_id`). A legacy table holding rows aborts the migration with the row count.
 
@@ -196,7 +197,7 @@ These exist after migration 026. No query against them was found in `backend/` o
 | `health_checks` | 000 | |
 | `research_jobs` | 000 | The built-in research module is retired. The bundled `youtube-research` module imports these rows once into its own store |
 
-`backend/migrations/data_migrate_legacy.py` targets the 001 `instances`, `secrets` and `users` tables. Nothing calls it.
+The unused `data_migrate_legacy.py`, which targeted the 001 `instances`, `secrets` and `users` tables, was removed on 2026-12-11.
 
 ### Dropped
 

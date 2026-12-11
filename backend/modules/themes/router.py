@@ -10,7 +10,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, HTTPException
 
 from backend.config import RETIRED_THEME_IDS, THEME_IDS, load_config, resolve_theme_id, save_config
-from backend.roles import require_role
+from backend.roles import require_install_org
 
 router = APIRouter(prefix="/api/themes", tags=["themes"])
 
@@ -53,9 +53,10 @@ async def get_theme(theme_id: str):
     return theme
 
 
-@router.post("/active/{theme_id}", dependencies=[Depends(require_role("operator"))])
+@router.post("/active/{theme_id}", dependencies=[Depends(require_install_org("operator"))])
 async def set_active_theme(theme_id: str):
-    """Set the active theme. Only the four built-in ids are accepted."""
+    """Set the active theme, the default for every org. Only the four built-in ids are accepted; only the install's
+    own org sets it in local and cloud mode."""
     if theme_id not in THEME_IDS:
         raise HTTPException(status_code=404, detail="Theme not found")
     config = load_config()

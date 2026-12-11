@@ -8,31 +8,39 @@ read the same aggregate without an HTTP self-call (and without an API key). The
 from __future__ import annotations
 
 import json
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Optional
 
 
-def _agent_run_counts() -> dict[str, int]:
-    """Scan data/agent-runs/{today,yesterday}/*/progress.json and count by phase.
+def _parse_ts(value: object) -> Optional[datetime]:
+    """An ISO timestamp from progress.json as an aware UTC datetime, or None."""
+    if not isinstance(value, str) or not value:
+        return None
+    try:
+        ts = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return ts if ts.tzinfo else ts.replace(tzinfo=timezone.utc)
 
-    Returns three counts the HA coordinator surfaces as sensors:
-    - agent_run_count_today: total runs created in today's date dir
-    - agent_run_failed_24h: runs whose terminal phase is 'failed' or 'killed'
-                            within the last 24 hours
+
+def _agent_run_counts(now: Optional[datetime] = None, artifact_root: Optional[Path] = None) -> dict[str, int]:
+    """Scan the last three UTC date folders of data/agent-runs/*/progress.json and count by phase.
+
+    Run folders are named by UTC date (`ExecutionContract.resolved_artifact_dir`). The folder only narrows the scan;
+    each count reads the timestamps in progress.json:
+    - agent_run_count_today: runs whose `started_at` is on today's UTC date
+    - agent_run_failed_24h: runs in phase 'failed' or 'killed' that ended (`ended_at`, else `updated_at`)
+                            in the last 24 hours
     - in_flight_agent_runs: runs currently in 'init', 'running', or 'evaluating'
-
-    Closes the HA-summary v2 punchlist item; unblocks HA Phase 1.
     """
-    artifact_root = Path("data/agent-runs")
+    artifact_root = artifact_root or Path("data/agent-runs")
     if not artifact_root.exists():
         return {"agent_run_count_today": 0, "agent_run_failed_24h": 0, "in_flight_agent_runs": 0}
 
-    today_str = datetime.utcnow().strftime("%Y-%m-%d")
-    yesterday_str = (datetime.utcnow() - timedelta(days=1)).strftime("%Y-%m-%d")
-
-    today_dir = artifact_root / today_str
-    yesterday_dir = artifact_root / yesterday_str
+    now = now or datetime.now(timezone.utc)
+    today = now.date()
+    since = now - timedelta(hours=24)
 
     today_count = 0
     failed_24h = 0
@@ -41,7 +49,8 @@ def _agent_run_counts() -> dict[str, int]:
     in_flight_phases = {"init", "running", "evaluating"}
     failed_phases = {"failed", "killed"}
 
-    for date_dir in (today_dir, yesterday_dir):
+    for days_back in range(3):
+        date_dir = artifact_root / (today - timedelta(days=days_back)).isoformat()
         if not date_dir.exists():
             continue
         for run_dir in date_dir.iterdir():
@@ -54,17 +63,21 @@ def _agent_run_counts() -> dict[str, int]:
                 progress = json.loads(progress_path.read_text())
             except (OSError, json.JSONDecodeError):
                 continue
+            if not isinstance(progress, dict):
+                continue
 
             phase = progress.get("phase", "")
-
-            if date_dir is today_dir:
+            started = _parse_ts(progress.get("started_at"))
+            if started is not None and started.date() == today:
                 today_count += 1
 
             if phase in in_flight_phases:
                 in_flight += 1
 
             if phase in failed_phases:
-                failed_24h += 1
+                ended = _parse_ts(progress.get("ended_at")) or _parse_ts(progress.get("updated_at"))
+                if ended is not None and ended >= since:
+                    failed_24h += 1
 
     return {
         "agent_run_count_today": today_count,

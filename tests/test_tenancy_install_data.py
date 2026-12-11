@@ -201,6 +201,14 @@ async def test_feature_switches_stay_readable_by_every_org(client_for):
         assert (await c.get("/api/features")).status_code == 200
 
 
+async def test_the_install_theme_is_closed_to_another_orgs_owner(client_for):
+    router = _module("backend.modules.themes.router").router
+    async with client_for(router, org="another-org", org_role="owner") as c:
+        assert (await c.post("/api/themes/active/n8n-light")).status_code == 403
+    async with client_for(router, org="default", org_role="owner") as c:
+        assert (await c.post("/api/themes/active/n8n-light")).status_code == 200
+
+
 # ── Consumption allowances ───────────────────────────────────────────────────
 
 

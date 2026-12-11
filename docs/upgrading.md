@@ -20,7 +20,7 @@ How to move an n8n Agency install to a newer commit, and how to bump the n8n ver
 
 Every start does the following, in this order. All of it is idempotent.
 
-1. **Migrations.** `run_migrations()` (`backend/db.py`) applies every `NNN_name.sql` in `backend/migrations/` that is not in `schema_migrations`, in ascending order. Each file runs in one transaction with its bookkeeping row, so a failed file leaves nothing half applied. A failure logs `migration NNN_name FAILED` and stops startup. The set today is `000_baseline` through `031_template_projects`.
+1. **Migrations.** `run_migrations()` (`backend/db.py`) applies every `NNN_name.sql` in `backend/migrations/` that is not in `schema_migrations`, in ascending order. Each file runs in one transaction with its bookkeeping row, so a failed file leaves nothing half applied. A failure logs `migration NNN_name FAILED` and stops startup. The set today is `000_baseline` through `032_org_foreign_keys`.
 2. **State stores** (`backend/state_store.py`, since 2026-11-24). The stores are bound to Postgres. Then each of `config.json`, `secrets.json`, `secret_scope.json`, `docker_hosts.json`, `clusters.json`, `module-endpoints.json` and `credential_mirrors.json` that exists and whose tables are empty is imported in one transaction and renamed to `<name>.imported-<UTC date>`. A file whose tables already hold rows is not read and logs a warning. An unreadable file or a failed import stops startup with `state store start-up failed, refusing to start` and leaves the file in place. The log line `state imported from JSON files: ...` lists what was imported. A second boot finds no file and does nothing.
 3. **Account bootstrap** (`backend/auth/bootstrap.py`). Each step is logged and independent; a failing step does not stop the others. When the default org, the workspace import, the user import, the API key import or the edge admin step has not finished, startup stops with `auth bootstrap steps did not finish: <steps>`. A failed signup purge does not stop it.
    - Org `default` exists.
@@ -185,7 +185,7 @@ docker compose up -d --build
 
 Platform Compose is the same with service `agd`. On Kubernetes, load the previous image and restart the Deployment.
 
-Schema: the runner only goes forward. Each migration from 001 to 031 has an `NNN_rollback.sql` beside it; `000_baseline` has none. They are never run automatically. An older build started against a newer schema does not undo anything, and nothing guarantees it works. To go back:
+Schema: the runner only goes forward. Each migration from 001 to 032 has an `NNN_rollback.sql` beside it; `000_baseline` has none. They are never run automatically. An older build started against a newer schema does not undo anything, and nothing guarantees it works. To go back:
 
 1. Stop the app.
 2. Restore the Postgres dump and data volume taken before the upgrade. This is the supported path.

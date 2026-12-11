@@ -37,8 +37,25 @@ logger = logging.getLogger(__name__)
 _EDGE_HEADERS = ("cf-access-authenticated-user-email", "x-forwarded-user")
 
 
+EDGE_SECRET_HEADER = "x-agd-edge-secret"
+
+
+def _edge_secret_ok(request: Request) -> bool:
+    """Whether the request came through the proxy that holds `AGD_EDGE_SECRET`. True when no secret is set."""
+    secret = settings.agd_edge_secret
+    if not secret:
+        return True
+    supplied = request.headers.get(EDGE_SECRET_HEADER) or ""
+    return bool(supplied) and hmac.compare_digest(supplied.encode(), secret.encode())
+
+
 def edge_identity(request: Request) -> str:
-    """Return the edge-authenticated user id from trusted headers, or ""."""
+    """Return the edge-authenticated user id from trusted headers, or "".
+
+    With `AGD_EDGE_SECRET` set, the headers count only when the request also carries the proxy's secret.
+    """
+    if not _edge_secret_ok(request):
+        return ""
     for header in _EDGE_HEADERS:
         value = (request.headers.get(header) or "").strip()
         if value:

@@ -87,6 +87,10 @@ class Settings(BaseSettings):
     # deployed (label ageniusdesk.*), "all" on every container of the host.
     agd_containers_scope: str = "managed"
     agd_admin_token: str = ""
+    # Shared secret between the edge proxy and the app. When set, an edge-auth header counts only on a request that
+    # also carries X-AGD-Edge-Secret with this value, so a client that reaches the port without the proxy (another
+    # container on the same network) cannot assert an identity (backend/auth_gate.py).
+    agd_edge_secret: str = ""
     # Comma-separated edge identities (Access emails) that resolve to the admin role (backend/roles.py).
     agd_edge_admins: str = ""
     # Login mode: edge | local | cloud (backend/auth/mode.py). Unset = edge.

@@ -273,14 +273,15 @@ function openSourceDialog(src) {
   if (existing) existing.remove();
 
   const c = src ? (src.config || {}) : {};
-  const title = src ? `Edit ${esc(src.name)}` : 'Add source';
+  const titleText = src ? `Edit ${src.name}` : 'Add source';
+  const title = esc(titleText);
 
   const modal = document.createElement('div');
   modal.id = 'ku-src-modal';
   modal.className = 'modal';
   modal.onclick = (e) => { if (e.target === modal) modal.remove(); };
   modal.innerHTML = `
-    <div class="modal-content" role="dialog" aria-modal="true" aria-label="${title}"
+    <div class="modal-content" role="dialog" aria-modal="true" aria-label="${attr(titleText)}"
          style="max-width:640px;width:92%;padding:0;overflow:hidden;display:flex;flex-direction:column;max-height:90vh">
       <div style="display:flex;align-items:center;justify-content:space-between;padding:20px 24px 16px;border-bottom:1px solid var(--border-dim)">
         <h3 style="margin:0;font-size:16px;font-weight:500">${title}</h3>

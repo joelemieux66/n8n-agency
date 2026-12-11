@@ -36,13 +36,15 @@ _MAX_ATTRS_CHARS = 16384
 
 
 def _finite(v):
-    """NaN/Infinity as strings: the column is read back as jsonb, which rejects them."""
+    """NaN/Infinity as strings and NUL characters dropped: the column is read back as jsonb, which rejects both."""
     if isinstance(v, float) and not math.isfinite(v):
         return str(v)
+    if isinstance(v, str):
+        return v.replace("\x00", "")
     if isinstance(v, list):
         return [_finite(x) for x in v]
     if isinstance(v, dict):
-        return {k: _finite(x) for k, x in v.items()}
+        return {_finite(k) if isinstance(k, str) else k: _finite(x) for k, x in v.items()}
     return v
 
 
@@ -53,7 +55,7 @@ def _encode_attrs(merged: dict) -> str:
     health/cost enrichers actually read by key) and drop the bulk, rather than
     truncating the JSON text into something that will not parse.
     """
-    merged = {k: _finite(v) for k, v in merged.items()}
+    merged = _finite(merged)
     blob = json.dumps(merged, default=str)
     if len(blob) <= _MAX_ATTRS_CHARS:
         return blob

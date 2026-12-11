@@ -33,7 +33,7 @@ Entry point for every n8n Agency doc. The pages below were checked against the c
 | [`architecture.md`](architecture.md) | Contributor, evaluator | Request lifecycle, module discovery, sign-in and roles, storage, capability record, runtimes, background loops |
 | [`modules.md`](modules.md) | Contributor | Every backend module: prefix, auth, storage, key files |
 | [`api-reference.md`](api-reference.md) | Integrator | Curated HTTP API by module, auth tier per route, the `X-API-Key` public API |
-| [`database-schema.md`](database-schema.md) | Self-hoster, contributor | PostgreSQL tables by migration (000 to 031), the `data/*.json` files |
+| [`database-schema.md`](database-schema.md) | Self-hoster, contributor | PostgreSQL tables by migration (000 to 032), the `data/*.json` files |
 | [`security.md`](security.md) | Self-hoster, security reviewer | Encryption and keys, sign-in posture per mode, CORS, the Content-Security-Policy and the vendored browser libraries, TLS verify, Infisical hydrate, audit sink, session transport |
 | [`integrations-knowledge.md`](integrations-knowledge.md) | Operator, integrator | Knowledge sources, Second Brain search, assistant MCP servers, the dashboard as an MCP server |
 

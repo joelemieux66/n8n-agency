@@ -133,8 +133,10 @@ class ExecutionContract(BaseModel):
         """Return artifact_dir, deriving from run_id if not explicitly set."""
         if self.artifact_dir is not None:
             return self.artifact_dir
-        from datetime import date
-        return Path("data/agent-runs") / date.today().isoformat() / self.run_id
+        from datetime import datetime, timezone
+
+        # UTC date, the same day the HA summary reads (public_api/summary.py).
+        return Path("data/agent-runs") / datetime.now(timezone.utc).date().isoformat() / self.run_id
 
 
 def compute_agent_hash(agent_dir: Path) -> str:

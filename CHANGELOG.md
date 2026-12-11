@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+### Fixed, 2026-12-11 (scan, low findings)
+- **Edge shared secret.** New `AGD_EDGE_SECRET`: when set, `X-Forwarded-User` and `Cf-Access-Authenticated-User-Email` count only on a request that also carries `X-AGD-Edge-Secret` with that value. The enterprise stack's Caddy adds it, so n8n, its runners and other containers on the `app` network can no longer call `agd:3000` with their own identity header. A `.env` made earlier needs `AGD_EDGE_SECRET=__gen__` and `scripts/gen-env.sh`.
+- **The install theme** (`POST /api/themes/active/{id}`) is set only by the install's own org in local and cloud mode (`require_install_org("operator")`).
+- **Knowledge source dialog:** the source name goes into `aria-label` through `attr()`, not `esc()`.
+- **Fleet health** follows n8n's cursor (up to 20 pages of 250) for workflows and the execution sample, and counts `crashed` runs as failures alongside `error`.
+- **HA summary agent-run counts:** run folders are named by UTC date on write as on read; today's count reads `started_at` and failed-in-24h reads `ended_at` (else `updated_at`), so a failure from early yesterday no longer counts.
+- **NUL in span attributes:** OTLP ingest drops NUL characters from attribute keys and values, which jsonb rejects; migration 021 skips a row whose text holds one instead of failing.
+- **Migration 032** adds foreign keys from `org_id` to `orgs(id)` on `workspaces`, `ingest_tokens`, `instance_groups`, `workflow_templates` and `template_rollouts`, `NOT VALID` so existing rows are not checked.
+- Removed the unused `backend/migrations/data_migrate_legacy.py`, which wrote to dropped tables.
+- Tests: `tests/test_scan_low_fixes.py`, theme case in `tests/test_tenancy_install_data.py`.
+
 ### Docs, 2026-12-11
 - CLAUDE.md describes storage as it is since migration 026 (state-store tables, not `config.json` and `secrets.json`), secret resolution through the `secret_store` table, and the Agent Vault as the upstream Go sidecar with its real routes.
 - Migration ranges read 000 to 031 everywhere (README, architecture, overview, contributing, upgrading, database schema, index), with the missing rows for 023 to 031; the root compose URL is port 3000; `docs/index.md` drops the links to the removed `plans/` and `archive/` folders.

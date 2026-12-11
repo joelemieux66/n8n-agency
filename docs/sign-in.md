@@ -94,6 +94,7 @@ Both are created under Settings › Organization by an owner or admin with a fre
 | `AGD_REQUIRE_AUTH` | `false` | Edge mode: require an edge header or the admin bearer |
 | `AGD_ADMIN_TOKEN` | empty | Bearer token that is admin in every mode |
 | `AGD_EDGE_ADMINS` | empty | Comma-separated edge identities that are admin; email entries become owners at boot |
+| `AGD_EDGE_SECRET` | empty | When set, the edge identity headers count only on a request that also carries `X-AGD-Edge-Secret` with this value; the proxy adds it |
 | `AGD_PUBLIC_URL` | empty | App origin: cookie name and Secure flag, CSRF origin, absolute links in mail |
 | `AGD_SESSION_IDLE_SEC` / `AGD_SESSION_MAX_SEC` | `43200` / `2592000` | Password session idle and absolute lifetime |
 | `AGD_HIBP_CHECK` | `true` | Breach check on new passwords. `AGD_OFFLINE=true` turns it off |

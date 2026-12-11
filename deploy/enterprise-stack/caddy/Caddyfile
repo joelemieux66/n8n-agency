@@ -24,6 +24,8 @@ agd.{$STACK_DOMAIN} {
 		# A client cannot assert an identity. An authenticating step (forward_auth) goes after these two lines.
 		request_header -X-Forwarded-User
 		request_header -Cf-Access-Authenticated-User-Email
+		# Proves to the app that the request came through this proxy (AGD_EDGE_SECRET). Replaces any client value.
+		request_header X-AGD-Edge-Secret {env.AGD_EDGE_SECRET}
 		reverse_proxy agd:3000
 	}
 }
