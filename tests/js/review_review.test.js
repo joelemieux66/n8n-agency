@@ -108,4 +108,22 @@ assert.match(R.coversBase({ base: movedTip, head: tip }, movedTip, tip), /not th
   assert.deepStrictEqual(A.all().map((a) => a.name), ["security"], "agents.js reads the reviewers from AGENTS_KIT_DIR");
   delete process.env.AGENTS_KIT_DIR;
 }
+
+// Ids stay unique over several follow-ups: a third H1 becomes H1''.
+{
+  const r2 = fs.mkdtempSync(path.join(os.tmpdir(), "record-ids-"));
+  const g2 = (...a) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@invalid", "-c", "commit.gpgsign=false", ...a], { cwd: r2, encoding: "utf8" }).trim();
+  const run2 = (...a) => execFileSync(process.execPath, [BIN, ...a], { cwd: r2, encoding: "utf8", stdio: "pipe" });
+  const one = (title) => write({ head: "HEAD", tree_unchanged: true, reviewers: { docs: { coverage: true } },
+    findings: [{ id: "H1", reviewer: "docs", severity: "low", title, where: [{ path: "x", line: 1 }], fields: {}, problems: [] }] });
+  g2("init", "-q", "-b", "main");
+  for (const m of ["a", "b"]) g2("commit", "-q", "--allow-empty", "-m", m, "--no-verify");
+  run2("import", one("first"), "HEAD~1");
+  g2("commit", "-q", "--allow-empty", "-m", "c", "--no-verify");
+  run2("import", one("second"), "HEAD~1", "--carry", "HEAD~1");
+  g2("commit", "-q", "--allow-empty", "-m", "d", "--no-verify");
+  run2("import", one("third"), "HEAD~1", "--carry", "HEAD~1");
+  const ids = JSON.parse(run2("show")).findings.map((f) => f.id);
+  assert.deepStrictEqual(ids, ["H1", "H1'", "H1''"], "each carried clash gets one more prime");
+}
 console.log("review tests passed");

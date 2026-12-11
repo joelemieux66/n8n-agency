@@ -81,7 +81,14 @@ function carry(rec, earlierCommit) {
   try { execFileSync("git", ["merge-base", "--is-ancestor", prev.head, rec.head], { stdio: "pipe" }); }
   catch { throw new Error(`${prev.head.slice(0, 7)} is not an ancestor of ${rec.head.slice(0, 7)}: review the whole change again`); }
   const ids = new Set(prev.findings.map((f) => f.id).filter(Boolean));
-  const fresh = rec.findings.map((f) => (f.id && ids.has(f.id) ? { ...f, id: `${f.id}'` } : f));
+  // A clashing id gets primes until it is free, so ids stay unique however many follow-ups carry the record.
+  const fresh = rec.findings.map((f) => {
+    if (!f.id) return f;
+    let id = f.id;
+    while (ids.has(id)) id += "'";
+    ids.add(id);
+    return id === f.id ? f : { ...f, id };
+  });
   return { ...rec, base: prev.base, reviewers: [...new Set([...prev.reviewers, ...rec.reviewers])], findings: [...prev.findings, ...fresh], follows: prev.head };
 }
 // Whether a record covers the whole PR: its base must be the PR's merge-base or earlier. Returns null when it does,
