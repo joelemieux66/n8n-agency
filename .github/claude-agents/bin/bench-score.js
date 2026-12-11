@@ -70,7 +70,7 @@ function score(dir) {
 
 if (require.main === module) {
   const dir = process.argv[2];
-  if (!dir) { console.error("usage: bench-score.js <findings-dir>"); process.exit(2); }
+  if (!dir) { console.error("usage: bench-score.js <run-dir>"); process.exit(2); }
   console.log(score(dir).text);
 }
 module.exports = { spans, score };
