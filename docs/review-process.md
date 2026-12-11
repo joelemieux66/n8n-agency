@@ -64,7 +64,9 @@ the merge gate below are not enforced by GitHub: the gate is a script, so run it
 - `bugs` and `tenancy` watch the backend, modules and frontend only; `migrations` only the schema files. For a change
   elsewhere (deploy files, CI, the review kit) `security` and `docs` still run; ask for another reviewer by name if
   it matters.
-- A change to `.github/claude-agents/` is reviewed with the kit as it was at the PR's base, so a change cannot weaken
-  its own review.
+- A change to `.github/claude-agents/` cannot weaken its own review: `change-review` builds its briefs from the kit
+  at the PR's base, and the gate takes the required checks and the reviewers the change needs from the base too. The
+  gate's code is whatever runs, so run the gate from an up-to-date `main` checkout. If the PR changes the gate's own
+  scripts and you run it from the branch, it refuses until you have read that diff and pass `--gate-change "<why>"`.
 - A squash merge makes a new commit on `main`, so the record (keyed by the PR's head) does not name `main`'s commit.
   The PR links the two.

@@ -15,7 +15,9 @@
 const fs = require("node:fs");
 const path = require("node:path");
 
-const DIR = path.join(__dirname, "..");
+// AGENTS_KIT_DIR: read the reviewer files and config.json from another copy of the kit (merge-gate.js points it at
+// the PR's base, so a PR cannot change which reviewers or checks its own gate requires).
+const DIR = process.env.AGENTS_KIT_DIR || path.join(__dirname, "..");
 // What differs between repos: the product line in every brief, the commands a reviewer may run. See README.md.
 const CONFIG = JSON.parse(fs.readFileSync(path.join(DIR, "config.json"), "utf8"));
 const MODES = ["diff", "scan"];

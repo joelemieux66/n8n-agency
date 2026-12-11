@@ -82,4 +82,30 @@ const movedTip = at("HEAD"); git("checkout", "-q", "main");
 assert.strictEqual(R.coversBase({ base: forkAt, head: tip }, movedTip, tip), null, "base at the merge-base, base branch moved on");
 assert.match(R.coversBase({ base: at("HEAD~2"), head: tip }, movedTip, tip), /not the whole PR/, "later than the merge-base, base branch moved on");
 assert.match(R.coversBase({ base: movedTip, head: tip }, movedTip, tip), /not the whole PR/, "a base on the base branch past the fork is not the merge-base");
+
+// The gate reads the kit from the PR's base: config.json and the reviewer files as they were, and it notices when its
+// own scripts differ from the base.
+{
+  const kit = path.join(repo, ".github/claude-agents");
+  fs.mkdirSync(path.join(kit, "bin"), { recursive: true });
+  fs.writeFileSync(path.join(kit, "config.json"), JSON.stringify({ required_checks: ["lint-and-test"] }));
+  fs.writeFileSync(path.join(kit, "security.md"), "---\nname: security\n---\nSecurity.\n");
+  for (const f of R.GATE_FILES) fs.writeFileSync(path.join(kit, f), `// ${f} v1\n`);
+  git("add", "-A"); git("commit", "-q", "-m", "kit", "--no-verify");
+  const base = at("HEAD");
+  fs.writeFileSync(path.join(kit, "config.json"), JSON.stringify({ required_checks: [] }));
+  fs.rmSync(path.join(kit, "security.md"));
+  fs.writeFileSync(path.join(kit, "bin/merge-gate.js"), "// weakened\n");
+  git("add", "-A"); git("commit", "-q", "-m", "weaken the kit", "--no-verify");
+  const old = R.baseKit(base);
+  assert.deepStrictEqual(JSON.parse(fs.readFileSync(path.join(old, "config.json"), "utf8")).required_checks, ["lint-and-test"], "config from the base");
+  assert.ok(fs.existsSync(path.join(old, "security.md")), "a reviewer the PR deleted is still read");
+  assert.deepStrictEqual(R.gateChanged(base, kit), ["bin/merge-gate.js"], "the changed gate script is named");
+  assert.deepStrictEqual(R.gateChanged(base, old), [], "the base's own gate is unchanged");
+  process.env.AGENTS_KIT_DIR = old;
+  delete require.cache[require.resolve("../../.github/claude-agents/bin/agents.js")];
+  const A = require("../../.github/claude-agents/bin/agents.js");
+  assert.deepStrictEqual(A.all().map((a) => a.name), ["security"], "agents.js reads the reviewers from AGENTS_KIT_DIR");
+  delete process.env.AGENTS_KIT_DIR;
+}
 console.log("review tests passed");

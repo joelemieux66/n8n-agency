@@ -93,6 +93,25 @@ function coversBase(rec, baseOid, headOid) {
   try { execFileSync("git", ["merge-base", "--is-ancestor", rec.base, mb], { stdio: "pipe" }); return null; }
   catch { return `the recorded review covers ${String(rec.base).slice(0, 7)}..${String(rec.head).slice(0, 7)}, not the whole PR (from ${mb.slice(0, 7)}): review the whole change`; }
 }
+// The kit as it is at <baseOid>, extracted to a temp dir: what the gate reads config.json and the reviewer files from
+// when a PR changes .github/claude-agents/. Returns the dir.
+const KIT = ".github/claude-agents";
+function baseKit(baseOid) {
+  const out = fs.mkdtempSync(path.join(require("node:os").tmpdir(), "base-kit-"));
+  const tar = path.join(out, "kit.tar");
+  execFileSync("git", ["archive", "--format=tar", "-o", tar, baseOid, KIT], { stdio: "pipe" });
+  execFileSync("tar", ["-xf", tar, "-C", out]); fs.rmSync(tar);
+  return path.join(out, KIT);
+}
+// The gate's own scripts that differ from <baseOid>: a PR that changes them would be judged by its own new gate.
+const GATE_FILES = ["bin/merge-gate.js", "bin/review-record.js", "bin/agents.js"];
+function gateChanged(baseOid, kitDir = path.join(__dirname, "..")) {
+  return GATE_FILES.filter((f) => {
+    let before = null;
+    try { before = execFileSync("git", ["show", `${baseOid}:${KIT}/${f}`], { encoding: "utf8", stdio: "pipe" }); } catch { before = null; }
+    return before !== fs.readFileSync(path.join(kitDir, f), "utf8");
+  });
+}
 const pick = (r, key) => (/^\d+$/.test(key) ? r.findings[Number(key)] : r.findings.find((x) => x.id === key));
 
 const open = (r, severity = "high") => (r?.findings || []).filter((f) => f.status === "open" && f.severity === severity);
@@ -128,4 +147,4 @@ if (require.main === module) {
     } else throw new Error("usage: review-record.js regrade <commit> <n|id> <severity> \"<why>\" | import <findings.json> <base> [<reviewers>] | save <review.json> | show [<commit>] | set <commit> <n|id> <status> \"<why>\"");
   } catch (e) { console.error(e.message); process.exit(1); }
 }
-module.exports = { validate, load, save, open, dir, fromFindings, carry, coversBase };
+module.exports = { validate, load, save, open, dir, fromFindings, carry, coversBase, baseKit, gateChanged, GATE_FILES };

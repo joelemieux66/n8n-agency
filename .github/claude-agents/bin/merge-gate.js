@@ -3,15 +3,21 @@
 // required checks (config.json) passed; a change review recorded for the PR's head commit (review-record.js) that
 // covers the whole PR (its base is the PR's merge-base or earlier), ran every reviewer the change needs, with no open high finding; no unresolved review thread tagged [<x>][high].
 //   --skip-review "<why>"   merge without a recorded review (printed, so the reason is on record in the session)
+//   --gate-change "<why>"  accept that this PR changes the gate's own scripts (bin/merge-gate.js, review-record.js,
+//                          agents.js), which this run is executing; read that diff yourself first
+// When the PR changes .github/claude-agents/, the required checks and the reviewers it needs come from the kit at the
+// PR's base, never from the PR. Run the gate from an up-to-date main checkout or worktree, so the gate's code is main's too.
 //   node .github/claude-agents/bin/merge-gate.js <pr-number> [owner/repo]       exit 0 = ready, 1 = not ready (reasons printed)
 // Uses the gh CLI. GitHub (the main ruleset) enforces only PR + checks; the review record is enforced here, so run this
 // before every merge and merge with gh pr merge --squash --match-head-commit <the head it checked>.
 const { execFileSync } = require("node:child_process");
 const fs = require("node:fs"), path = require("node:path");
-const CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config.json"), "utf8"));
+let CONFIG = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "config.json"), "utf8"));
 const argv = process.argv.slice(2);
 const skipAt = argv.indexOf("--skip-review"), skipWhy = skipAt >= 0 ? argv.splice(skipAt, 2)[1] : null;
 if (skipAt >= 0 && !skipWhy) { console.error('--skip-review needs a reason: --skip-review "<why>"'); process.exit(2); }
+const gateAt = argv.indexOf("--gate-change"), gateWhy = gateAt >= 0 ? argv.splice(gateAt, 2)[1] : null;
+if (gateAt >= 0 && !gateWhy) { console.error('--gate-change needs a reason: --gate-change "<why>"'); process.exit(2); }
 const [pr, repoArg] = argv;
 if (!/^\d+$/.test(pr || "")) { console.error("usage: merge-gate.js <pr-number> [owner/repo]"); process.exit(2); }
 const gh = (...a) => JSON.parse(execFileSync("gh", a, { encoding: "utf8" }));
@@ -25,6 +31,18 @@ if (view.isDraft) reasons.push("the PR is a draft");
 if (view.mergeable === "CONFLICTING") reasons.push("the PR has merge conflicts");
 else if (view.mergeable !== "MERGEABLE") reasons.push(`GitHub has not worked out whether the PR merges cleanly (${String(view.mergeable).toLowerCase()}): try again in a minute`);
 
+// The PR's diff, and the kit it is judged by: the base's when the PR changes the kit.
+const files = execFileSync("gh", ["pr", "diff", pr, "--repo", repo, "--name-only"], { encoding: "utf8" }).split("\n").filter(Boolean);
+const R = require("./review-record.js");
+const kitChanged = files.some((f) => f.startsWith(".github/claude-agents/"));
+if (kitChanged) {
+  try {
+    process.env.AGENTS_KIT_DIR = R.baseKit(view.baseRefOid);
+    CONFIG = JSON.parse(fs.readFileSync(path.join(process.env.AGENTS_KIT_DIR, "config.json"), "utf8"));
+  } catch { reasons.push(`this PR changes the review kit, and its base ${view.baseRefOid.slice(0, 7)} is not here to read the kit from: git fetch origin, then run the gate again`); }
+  const changedGate = (() => { try { return R.gateChanged(view.baseRefOid); } catch { return R.GATE_FILES; } })();
+  if (changedGate.length && !gateWhy) reasons.push(`the gate running now differs from the PR's base in ${changedGate.join(", ")}: run it from an up-to-date main checkout, or read that diff yourself and pass --gate-change "<why>"`);
+}
 const checks = (view.statusCheckRollup || []).map((c) => ({ name: c.name || c.context, status: c.status || (c.state === "PENDING" ? "IN_PROGRESS" : "COMPLETED"), conclusion: c.conclusion || c.state }));
 const OK = new Set(["SUCCESS", "SKIPPED", "NEUTRAL"]);
 for (const c of checks) {
@@ -50,11 +68,10 @@ for (const t of threads) {
 }
 
 // The change review: recorded locally for exactly this head commit, covering every reviewer the change needs.
-const files = execFileSync("gh", ["pr", "diff", pr, "--repo", repo, "--name-only"], { encoding: "utf8" }).split("\n").filter(Boolean);
 let reviewNote = "";
 if (skipWhy) reviewNote = `review skipped: ${skipWhy}`;
 else {
-  const R = require("./review-record.js"), A = require("./agents.js");
+  const A = require("./agents.js");
   const os = require("node:os"), tmp = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "gate-")), "changed.txt");
   fs.writeFileSync(tmp, files.join("\n"));
   process.env.CONTEXT = [view.title, view.body, ...(view.commits || []).map((c) => `${c.messageHeadline}\n${c.messageBody || ""}`)].join("\n");
@@ -74,4 +91,4 @@ else {
 }
 
 if (reasons.length) { console.log(`PR #${pr} is not ready to merge:\n- ${reasons.join("\n- ")}`); process.exit(1); }
-console.log(`PR #${pr} is ready to merge: ${checks.length} checks passed, ${reviewNote}.\nHead checked: ${view.headRefOid}\nMerge with: gh pr merge ${pr} --squash --delete-branch --match-head-commit ${view.headRefOid}`);
+console.log(`PR #${pr} is ready to merge: ${checks.length} checks passed, ${reviewNote}${kitChanged ? `; kit read from the base ${view.baseRefOid.slice(0, 7)}` : ""}${gateWhy ? `; gate change accepted: ${gateWhy}` : ""}.\nHead checked: ${view.headRefOid}\nMerge with: gh pr merge ${pr} --squash --delete-branch --match-head-commit ${view.headRefOid}`);
