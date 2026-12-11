@@ -16,7 +16,7 @@ n8n Agency is a single FastAPI process (`backend/main.py`) that serves an HTTP A
 +----------------------------------------------------------------+
 |  Background: LeaderLoop jobs, LLM Cost hub, interval scheduler  |
 +----------------------------------------------------------------+
-|  backend/db.py  asyncpg pool, migrations 000 to 026             |
+|  backend/db.py  asyncpg pool, migrations 000 to 031             |
 |  backend/state_store.py  instances, secrets, settings as rows   |
 |  (secret values Fernet), read through a process cache           |
 +----------------------------------------------------------------+
@@ -219,7 +219,7 @@ Both worker modes talk back to the app over a capability bridge started in the l
 
 `backend/db.py` owns a Postgres connection pool over asyncpg and exposes an aiosqlite-shaped API (`execute`, `fetch`, `fetch_all`, `fetch_one`, `?` placeholders, `.rowcount`, `.lastrowid`) so inherited call sites did not need a rewrite. `transaction()` pins one connection; `execute("BEGIN")` on the pool does nothing useful. `backend/database.py` is the front door: `get_db()` opens the pool and applies migrations on first use.
 
-Numbered SQL files under `backend/migrations/` (`000_baseline.sql` through `024_revoke_unverified_auth.sql`, each from 001 on with a matching `NNN_rollback.sql` for manual use) apply in order via `run_migrations()`, tracked in `schema_migrations`. Each migration runs in one transaction.
+Numbered SQL files under `backend/migrations/` (`000_baseline.sql` through `031_template_projects.sql`, each from 001 on with a matching `NNN_rollback.sql` for manual use) apply in order via `run_migrations()`, tracked in `schema_migrations`. Each migration runs in one transaction.
 
 | Migrations | Adds |
 |---|---|
@@ -233,6 +233,9 @@ Numbered SQL files under `backend/migrations/` (`000_baseline.sql` through `024_
 | 019 | `workspaces`, `ingest_tokens`, `org_id` on rows that ingest writes |
 | 020, 022 | `queue_samples`, `worker_samples` |
 | 021 | Data fix: clears cost fields on n8n agent spans |
+| 023 to 025 | Data fixes: retire the `billing` org role, revoke SSO sessions and bearer links issued before the domain checks, clear stored colours that are not plain CSS |
+| 026 | State stores: `state_versions`, `n8n_instances`, `app_settings`, `assistant_settings`, `feature_flags`, `mcp_servers`, `secret_store`, `secret_scopes`, `docker_hosts`, `k8s_clusters`, `module_endpoints`, `credential_mirrors` |
+| 027 to 031 | Workflow templates: `instance_groups`, `workflow_templates`, versions, `template_links`, rollouts; parameters, rollout exclusion, bundles, project targets |
 
 One table is created outside migrations: `telemetry_events`, by `backend/modules/telemetry/recorder.py`.
 

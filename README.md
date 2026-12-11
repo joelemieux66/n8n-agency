@@ -207,7 +207,7 @@ The instance list and the secret store live in PostgreSQL with everything else (
 │  platform     admin · public_api · notifications · messages ·  │
 │               modules · notes · themes · telemetry             │
 ├──────────────────────────────────────────────────────────────┤
-│  PostgreSQL (asyncpg, migrations 000 to 026) ·                 │
+│  PostgreSQL (asyncpg, migrations 000 to 031) ·                 │
 │  instances + secrets as rows · Infisical hydrate · audit sink  │
 ├──────────────────────────────────────────────────────────────┤
 │  n8n instances on Docker hosts, Kubernetes clusters, n8n Cloud │

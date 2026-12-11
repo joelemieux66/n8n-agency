@@ -28,7 +28,7 @@ backend/
   webhook_guard.py     token and rate limit for the ingest webhooks
   ratelimit.py         in-process token bucket
   module_registry.py   manifest model, contract version, registry
-  migrations/          NNN_name.sql and NNN_rollback.sql, 000 to 022
+  migrations/          NNN_name.sql and NNN_rollback.sql, 000 to 031
   modules/             one package per feature, auto-discovered
     _runtime/          isolation runtime for community modules
     modules/           module manager: scanner, installer, routers

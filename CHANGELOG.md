@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Docs, 2026-12-11
+- CLAUDE.md describes storage as it is since migration 026 (state-store tables, not `config.json` and `secrets.json`), secret resolution through the `secret_store` table, and the Agent Vault as the upstream Go sidecar with its real routes.
+- Migration ranges read 000 to 031 everywhere (README, architecture, overview, contributing, upgrading, database schema, index), with the missing rows for 023 to 031; the root compose URL is port 3000; `docs/index.md` drops the links to the removed `plans/` and `archive/` folders.
+
 ### Security, 2026-12-11 (scan follow-ups)
 - **Feature switches** are install-wide, so changing them now needs an admin of the install's own org (`require_install_org("admin")`); edge mode keeps the plain admin role.
 - **Consumption allowances:** an instance allowance can be set, removed or listed only for an instance in the caller's scope; the `fleet/all` allowance is the install org's alone, and another org's fleet meter has no allowance.

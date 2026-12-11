@@ -40,7 +40,7 @@ This takes about 15 seconds. It does the following:
 
 tenant-5 is left for you. You can run it again at any time to start over.
 
-Open http://localhost:3100, go to **Templates** and open **Customer onboarding**.
+Open http://localhost:3000 (or the `PORT` you set), go to **Templates** and open **Customer onboarding**.
 
 ## Act 1: one workflow, many customers (1 min)
 

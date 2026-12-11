@@ -9,7 +9,7 @@ n8n Agency keeps its state in PostgreSQL. Since 2026-11-24 (migration 026) that 
 | Item | Value |
 |---|---|
 | Connection | `DATABASE_URL`, else assembled from parts (`backend/db.py`). asyncpg pool |
-| Migrations | Numbered SQL files in `backend/migrations/`, `000` to `030`, applied in ascending order at startup by `backend.db.run_migrations()`. Each file runs in one transaction |
+| Migrations | Numbered SQL files in `backend/migrations/`, `000` to `031`, applied in ascending order at startup by `backend.db.run_migrations()`. Each file runs in one transaction |
 | Ledger | `schema_migrations (version, name, applied_at)`, created by the runner |
 | Idempotency | Forward files use `CREATE TABLE IF NOT EXISTS`, `ADD COLUMN IF NOT EXISTS`, `ON CONFLICT DO NOTHING` |
 | Rollbacks | Every forward file has an `NNN_rollback.sql`. The runner never runs them; they are for manual use |
@@ -44,6 +44,8 @@ n8n Agency keeps its state in PostgreSQL. Since 2026-11-24 (migration 026) that 
 | `021_otel_agent_span_cost.sql` | Data fix, no DDL. Clears the cost fields on n8n agent spans in `otel_spans` (`cost_source = 'otel_genai'`, operation `invoke_agent`), which repeated the total of their model calls |
 | `022_worker_samples_pod_facts.sql` | `worker_samples.restarts`, `worker_samples.started_at` |
 | `023_retire_billing_role.sql` | No schema change. `billing` memberships become `member` with no workspace roles, open `billing` invites are revoked, IdP group rules that map to `billing` become `member` with no workspace roles |
+| `024_revoke_unverified_auth.sql` | Data fix, no DDL. Revokes open SAML and OIDC sessions (`revoked_reason = sso_policy_upgrade`), marks unused verify, email change and reset tokens used, and revokes open invites, so each is issued again under the domain-bound rules |
+| `025_clean_stored_colors.sql` | Data fix, no DDL. Clears a stored `workspaces.color` or `instances.color` that is not a plain CSS colour (the pattern in `backend/colors.py`) |
 | `026_state_stores.sql` | `state_versions` and the state store tables: `n8n_instances`, `app_settings`, `assistant_settings`, `feature_flags`, `mcp_servers`, `secret_store`, `secret_scopes`, `docker_hosts`, `k8s_clusters`, `module_endpoints`, `credential_mirrors`. Creates them empty; the rows come from the JSON files at boot (`backend/state_store.py`) |
 | `027_templates_and_rollouts.sql` | `instance_groups`, `instance_group_members`, `workflow_templates`, `workflow_template_versions`, `template_links`, `template_rollouts`, `template_rollout_targets` |
 | `028_template_parameters.sql` | `workflow_templates.parameters`, `template_links.params` |
