@@ -38,7 +38,8 @@ async def test_create_source_rejects_raw_keys(client):
     assert await store.list_sources() == []
 
 
-async def test_source_crud_and_secret_status(client, monkeypatch):
+async def test_source_crud_and_secret_status(install_admin_client, monkeypatch):
+    client = install_admin_client
     monkeypatch.setenv("LLMC_ORG_A", "sk-ant-admin-x")
     resp = await client.post("/api/llm-cost/sources", json={
         "type": "anthropic_admin", "display_name": "Org A", "options": {"secret_ref": "$LLMC_ORG_A",
@@ -251,7 +252,8 @@ async def test_pricing_override_crud(client):
     assert (await client.delete("/api/llm-cost/pricing/overrides/my-model")).status_code == 404
 
 
-async def test_settings_validation_and_round_trip(client):
+async def test_settings_validation_and_round_trip(install_admin_client):
+    client = install_admin_client
     base = (await client.get("/api/llm-cost/settings")).json()
     assert base["quota_warn_pct"] == 75.0 and base["mqtt"]["enabled"] is False
     bad = await client.put("/api/llm-cost/settings", json={**base, "quota_warn_pct": 95, "quota_critical_pct": 90})

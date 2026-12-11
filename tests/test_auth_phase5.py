@@ -232,3 +232,59 @@ async def test_org_mfa_required_admits_enrolled_or_sso_and_owner_resets(c, outbo
     await _stale(test_db, c)
     r = await c.patch("/api/orgs/default", json={"mfa_required": False})
     assert r.status_code == 403 and r.json()["detail"]["need"] == "fresh"
+
+
+# ── attempt limits on signed-in routes ───────────────────────────────────────
+
+
+async def test_wrong_step_up_passwords_lock_and_end_the_session(c, test_db):
+    await _setup_owner(c)
+    email, pw = OWNER["email"].lower(), OWNER["password"]
+    await _stale(test_db, c)
+    for _ in range(4):
+        r = await c.post("/api/auth/reauth", json={"password": "a wrong guess"})
+        assert r.status_code == 401 and r.json()["detail"] == "invalid_credentials"
+    # The right password before the limit clears the count.
+    assert (await c.post("/api/auth/reauth", json={"password": pw})).status_code == 200
+    await _stale(test_db, c)
+    for _ in range(5):
+        assert (await c.post("/api/auth/reauth", json={"password": "a wrong guess"})).status_code == 401
+    # The fifth failure ended the session: the right password no longer helps a stolen cookie.
+    assert (await c.post("/api/auth/reauth", json={"password": pw})).status_code == 401
+    assert (await c.get("/api/auth/me")).status_code == 401
+    # Sign-in is counted apart: the owner signs in again, and step-up stays shut until the lock runs out.
+    async with _client() as b:
+        assert await _login(b, email, pw) == 200
+        await _stale(test_db, b)
+        r = await b.post("/api/auth/reauth", json={"password": pw})
+        assert r.status_code == 429 and r.json()["detail"] == "too_many_attempts"
+        await test_db.execute("DELETE FROM login_attempts")
+        await test_db.commit()
+        assert (await b.post("/api/auth/reauth", json={"password": pw})).status_code == 200
+
+
+async def test_wrong_codes_and_passwords_on_account_routes_are_counted(c, test_db):
+    await _setup_owner(c)
+    pw = OWNER["password"]
+    secret, _codes = await _enroll(c)
+    change = {"current_password": "not the password", "new_password": "a brand new passphrase"}
+    assert (await c.post("/api/auth/mfa/disable", json={"code": "000000"})).status_code == 401
+    assert (await c.post("/api/auth/mfa/recovery/regenerate", json={"code": "000000"})).status_code == 401
+    assert (await c.post("/api/auth/password/change", json=change)).status_code == 401
+    await _stale(test_db, c)
+    assert (await c.post("/api/auth/reauth", json={"password": pw, "code": "000000"})).status_code == 401
+    rows = await test_db.fetch("SELECT email, ok FROM login_attempts WHERE email LIKE 'step-up:%'")
+    assert len(rows) == 4 and not any(r["ok"] for r in rows)
+    await test_db.execute("UPDATE sessions SET fresh_until = ?", (ts(now_dt() + timedelta(minutes=5)),))
+    await test_db.commit()
+    # The fifth failure locks every one of these routes and ends the session.
+    assert (await c.post("/api/auth/mfa/disable", json={"code": "000000"})).status_code == 401
+    assert (await c.get("/api/auth/me")).status_code == 401
+    async with _client() as b:
+        assert (await _login_mfa(b, OWNER["email"], pw, mfa.current_code(secret))).status_code == 200
+        for path, body in (("/api/auth/mfa/disable", {"code": mfa.current_code(secret)}),
+                           ("/api/auth/mfa/recovery/regenerate", {"code": mfa.current_code(secret)}),
+                           ("/api/auth/password/change", {**change, "current_password": pw})):
+            r = await b.post(path, json=body)
+            assert r.status_code == 429, path
+        assert (await b.get("/api/auth/me")).json()["mfa_enabled"] is True

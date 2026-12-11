@@ -344,7 +344,7 @@ SSO and MFA settings on a connected n8n instance. Not the n8n Agency sign-in.
 | Verb | Path | Tier | Summary |
 |---|---|---|---|
 | `GET` | `/api/n8n/identity/instances/{instance_id}` | viewer, scoped | SSO state, OIDC and SAML config without secrets, MFA state, and the URLs an IdP needs |
-| `PUT` | `/api/n8n/identity/instances/{instance_id}/oidc` | admin, scoped | Save the OIDC config. n8n validates the discovery endpoint |
+| `PUT` | `/api/n8n/identity/instances/{instance_id}/oidc` | admin, scoped | Save the OIDC config. n8n validates the discovery endpoint. A `$NAME` as `clientSecret` needs an installation administrator |
 | `PUT` | `/api/n8n/identity/instances/{instance_id}/saml` | admin, scoped | Save the SAML config from a metadata URL or XML, then set the login toggle |
 | `POST` | `/api/n8n/identity/instances/{instance_id}/saml/test` | admin, scoped | n8n's SAML test; returns the IdP redirect |
 | `PUT` | `/api/n8n/identity/instances/{instance_id}/mfa` | admin, scoped | Body `{enforced}` |
@@ -354,7 +354,7 @@ SSO and MFA settings on a connected n8n instance. Not the n8n Agency sign-in.
 | Verb | Path | Tier | Summary |
 |---|---|---|---|
 | `GET` | `/api/n8n/secret-providers/instances/{instance_id}` | viewer, scoped | Provider types and connections. Settings are never returned |
-| `POST` | `/api/n8n/secret-providers/instances/{instance_id}` | operator, scoped | Body `{name, type, settings, is_global?, project_ids?}`. Create a connection, then test and reload it |
+| `POST` | `/api/n8n/secret-providers/instances/{instance_id}` | operator, scoped | Body `{name, type, settings, is_global?, project_ids?}`. Create a connection, then test and reload it. A `$NAME` setting value needs an installation administrator |
 | `POST` | `/api/n8n/secret-providers/instances/{instance_id}/{name}/test` | operator, scoped | Test a connection |
 | `POST` | `/api/n8n/secret-providers/instances/{instance_id}/{name}/reload` | operator, scoped | Reload a connection |
 | `DELETE` | `/api/n8n/secret-providers/instances/{instance_id}/{name}` | operator, scoped | Delete a connection |
@@ -379,8 +379,8 @@ Workspaces belong to an org and live in the `workspaces` table. In `local` and `
 |---|---|---|---|
 | `GET` | `/api/workspaces` | session, scoped | The caller's workspaces with instance counts, plus the current scope |
 | `POST` | `/api/workspaces` | operator | Body `{name, color?}`. Id derived from the name (`Acme` gives `ws_acme`). `color` follows the rule under n8n instances |
-| `PUT` | `/api/workspaces/{workspace_id}` | operator | Rename or recolor, `default` included |
-| `DELETE` | `/api/workspaces/{workspace_id}` | operator | Archive. Refused for `default`, an org's last workspace, and while it holds instances |
+| `PUT` | `/api/workspaces/{workspace_id}` | operator on that workspace | Rename or recolor, `default` included |
+| `DELETE` | `/api/workspaces/{workspace_id}` | operator on that workspace | Archive. Refused for `default`, an org's last workspace, and while it holds instances |
 
 ### Workspace projects (`backend/modules/n8n_projects`)
 
@@ -403,7 +403,7 @@ Queue-mode instances only. Samples come from three paths: n8n metrics, Redis, wo
 | `GET` | `/api/queues/instances/{instance_id}` | viewer, scoped | One card, or `{queue_mode: false, topology_summary}` |
 | `GET` | `/api/queues/instances/{instance_id}/series` | viewer, scoped | Query `hours` (0.05 to 168, default 24), `source`. Returns `{since, points, workers}` |
 | `POST` | `/api/queues/instances/{instance_id}/sample` | operator, scoped | Sample now and judge alert conditions. 400 when not in queue mode |
-| `PUT` | `/api/queues/instances/{instance_id}/config` | operator, scoped | Body `{metrics_prefix?, bull_prefix?, redis_host?, redis_port?, thresholds?: {backlog_min?, backlog_sustained_sec?, starved_sustained_sec?}}`. Stored under `queue` on the instance record. Thresholds must be positive. Audited |
+| `PUT` | `/api/queues/instances/{instance_id}/config` | operator, scoped | Body `{metrics_prefix?, bull_prefix?, redis_host?, redis_port?, thresholds?: {backlog_min?, backlog_sustained_sec?, starved_sustained_sec?}}`. Stored under `queue` on the instance record. Thresholds must be positive. The topology's Redis password follows `redis_host` only when an installation administrator saved it. Audited |
 | `GET` | `/api/queues/instances/{instance_id}/diagnose` | viewer, scoped | Per path: whether it answers, the error, and the fix. The Redis target is returned without its password |
 
 ## Observe (`/api/otel`)
@@ -435,8 +435,8 @@ Omitted: `GET /api/llm-cost/forwarder/{name}` (forwarder install scripts, tier `
 | `GET` | `/api/llm-cost/events` | viewer | Query `limit`. Health transitions |
 | `GET` | `/api/llm-cost/types` | viewer | Source types |
 | `GET` | `/api/llm-cost/sources` | viewer | Sources with secret resolution status |
-| `POST` | `/api/llm-cost/sources` | operator | Body `{type, display_name?, id?, enabled?, interval_sec?, options?}`. Secret options must be `$NAME` references (400 for a raw key). Every type takes the option `instance_id`, which ties the source's billed spend to that n8n instance. Audited |
-| `PUT` | `/api/llm-cost/sources/{source_id}` | operator | Body `{display_name?, enabled?, interval_sec?, options?}` |
+| `POST` | `/api/llm-cost/sources` | operator; installation administrator with a secret option | Body `{type, display_name?, id?, enabled?, interval_sec?, options?}`. Secret options must be `$NAME` references (400 for a raw key), and a reference needs an installation administrator (403). Every type takes the option `instance_id`, which ties the source's billed spend to that n8n instance. Audited |
+| `PUT` | `/api/llm-cost/sources/{source_id}` | operator; installation administrator to change the options of a source with a secret option | Body `{display_name?, enabled?, interval_sec?, options?}` |
 | `DELETE` | `/api/llm-cost/sources/{source_id}` | operator | Delete a source |
 | `POST` | `/api/llm-cost/sources/{source_id}/test` | operator | Test a source |
 | `GET` | `/api/llm-cost/sources/{source_id}/detail` | viewer | Snapshot with detail; `detailStale` when served from the last good one |
@@ -461,7 +461,7 @@ Omitted: `GET /api/llm-cost/forwarder/{name}` (forwarder install scripts, tier `
 | `PUT` | `/api/llm-cost/lifecycle/overrides` | operator | Body `{model, status?, deprecated_on?, retires_on?, replacements?, ignore?, alias_of?, note?}` |
 | `DELETE` | `/api/llm-cost/lifecycle/overrides/{model}` | operator | Clear an override |
 | `GET` | `/api/llm-cost/settings` | viewer | Thresholds, MQTT, lifecycle settings |
-| `PUT` | `/api/llm-cost/settings` | operator | Update settings. MQTT credentials must be `$NAME` references |
+| `PUT` | `/api/llm-cost/settings` | operator; installation administrator to change `mqtt` while it carries a credential | Update settings. MQTT credentials must be `$NAME` references |
 
 ## Reliability (`/api/reliability`)
 

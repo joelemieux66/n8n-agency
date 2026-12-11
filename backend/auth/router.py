@@ -72,6 +72,29 @@ def fresh_or_403(request: Request) -> dict:
     return ctx
 
 
+def _attempt_key(ctx: dict) -> str:
+    """Failures on signed-in routes are counted apart from sign-in, so neither locks the other."""
+    return f"step-up:{ctx['user']['id']}"
+
+
+async def _step_up_open(db, ctx: dict) -> None:
+    """429 while failed password or code attempts on signed-in routes hold the lock."""
+    if await limits.locked_until(db, _attempt_key(ctx)):
+        raise HTTPException(status_code=429, detail="too_many_attempts")
+
+
+async def _step_up_failed(db, ctx: dict, request: Request, detail: str, step: str) -> HTTPException:
+    """Count a wrong password or code on a signed-in route. The failure that locks the account ends the session."""
+    key, ip = _attempt_key(ctx), middleware.client_ip(request)
+    await limits.record(db, key, ip, False)
+    locked = bool(await limits.locked_until(db, key))
+    if locked:
+        await sessions.revoke(db, ctx["session"]["id"], "step_up_failures")
+    await db.commit()
+    audit.record("auth.step_up.fail", outcome="refused", user_id=ctx["user"]["id"], ip=ip, step=step, locked=locked)
+    return HTTPException(status_code=401, detail=detail)
+
+
 def _set_cookie(response: Response, raw: str, auth_method: str, org: dict | None = None) -> None:
     _, max_sec = sessions.lifetimes(auth_method, org)
     response.set_cookie(value=raw, **sessions.cookie_kwargs(max_sec))
@@ -489,9 +512,10 @@ async def reauth(body: ReauthBody, request: Request, ctx: dict = Depends(ctx_or_
         idp = await idps.get(db, ctx["org_id"])
         start = idps.start_path(idp, slug, "stepup") if idp else f"/api/auth/oidc/{slug}/start?purpose=stepup"
         raise HTTPException(status_code=400, detail={"detail": "no_password", "sso": start})
+    await _step_up_open(db, ctx)
     ok, _ = passwords.verify_password(stored, body.password)
     if not ok:
-        raise HTTPException(status_code=401, detail="invalid_credentials")
+        raise await _step_up_failed(db, ctx, request, "invalid_credentials", "reauth")
     assurance = ctx["session"]["assurance"]
     if ctx["user"].get("mfa_enabled"):
         if not body.code.strip():
@@ -499,8 +523,9 @@ async def reauth(body: ReauthBody, request: Request, ctx: dict = Depends(ctx_or_
         try:
             await mfa.check(db, ctx["user"], body.code)
         except mfa.InvalidCode:
-            raise HTTPException(status_code=401, detail="invalid_code")
+            raise await _step_up_failed(db, ctx, request, "invalid_code", "reauth_mfa")
         assurance = "mfa"
+    await limits.record(db, _attempt_key(ctx), middleware.client_ip(request), True)
     await sessions.refresh_assurance(db, ctx["session"]["id"], assurance)
     await db.commit()
     return {"ok": True}
@@ -551,16 +576,17 @@ async def mfa_confirm(body: MfaCodeBody, ctx: dict = Depends(fresh_or_403)):
 
 
 @router.post("/mfa/disable")
-async def mfa_disable(body: MfaCodeBody, ctx: dict = Depends(fresh_or_403)):
+async def mfa_disable(body: MfaCodeBody, request: Request, ctx: dict = Depends(fresh_or_403)):
     """Fresh session plus a TOTP or recovery code."""
     db = await get_db()
     user = await store.get_user(db, ctx["user"]["id"])
     if not user.get("mfa_enabled"):
         raise HTTPException(status_code=409, detail="mfa_not_enabled")
+    await _step_up_open(db, ctx)
     try:
         await mfa.check(db, user, body.code)
     except mfa.InvalidCode:
-        raise HTTPException(status_code=401, detail="invalid_code")
+        raise await _step_up_failed(db, ctx, request, "invalid_code", "mfa_disable")
     await mfa.disable(db, user["id"])
     await sessions.refresh_assurance(db, ctx["session"]["id"], "password")
     await db.commit()
@@ -573,15 +599,16 @@ async def mfa_disable(body: MfaCodeBody, ctx: dict = Depends(fresh_or_403)):
 
 
 @router.post("/mfa/recovery/regenerate")
-async def mfa_regenerate(body: MfaCodeBody, ctx: dict = Depends(fresh_or_403)):
+async def mfa_regenerate(body: MfaCodeBody, request: Request, ctx: dict = Depends(fresh_or_403)):
     db = await get_db()
     user = await store.get_user(db, ctx["user"]["id"])
     if not user.get("mfa_enabled"):
         raise HTTPException(status_code=409, detail="mfa_not_enabled")
+    await _step_up_open(db, ctx)
     try:
         await mfa.check(db, user, body.code)
     except mfa.InvalidCode:
-        raise HTTPException(status_code=401, detail="invalid_code")
+        raise await _step_up_failed(db, ctx, request, "invalid_code", "mfa_recovery")
     codes = await mfa.regenerate_recovery(db, user["id"])
     await db.commit()
     audit.record("auth.mfa.recovery_regenerated", user_id=user["id"])
@@ -711,13 +738,15 @@ class PasswordChangeBody(BaseModel):
 
 
 @router.post("/password/change")
-async def change_password(body: PasswordChangeBody, ctx: dict = Depends(fresh_or_403)):
+async def change_password(body: PasswordChangeBody, request: Request, ctx: dict = Depends(fresh_or_403)):
     db = await get_db()
     uid = ctx["user"]["id"]
     stored = await store.password_hash_of(db, uid)
+    if stored:
+        await _step_up_open(db, ctx)
     ok, _ = passwords.verify_password(stored or "", body.current_password)
     if stored and not ok:
-        raise HTTPException(status_code=401, detail="invalid_credentials")
+        raise await _step_up_failed(db, ctx, request, "invalid_credentials", "password_change")
     primary = next((e["email"] for e in ctx["emails"] if e["kind"] == "primary"), "")
     try:
         await passwords.validate_new_password(body.new_password, primary.split("@", 1)[0])

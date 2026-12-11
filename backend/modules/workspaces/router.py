@@ -18,6 +18,7 @@ from backend.auth_gate import require_role
 from backend.colors import Color
 from backend.config import DEFAULT_ORG_ID, get_instances, get_workspaces, workspace_of
 from backend.database import get_db
+from backend.roles import has_role, role_on
 from backend.workspaces import check_workspace, current_workspace, request_org
 
 router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
@@ -26,6 +27,12 @@ router = APIRouter(prefix="/api/workspaces", tags=["workspaces"])
 class WorkspaceRequest(BaseModel):
     name: str
     color: Color = ""
+
+
+def _operator_on(request: Request, workspace_id: str) -> None:
+    """The route's role check reads the selected workspace; a change needs the role on the one changed."""
+    if not has_role(role_on(request, workspace_id), "operator"):
+        raise HTTPException(status_code=403, detail="Requires the operator role on this workspace")
 
 
 def _counts() -> dict[str, int]:
@@ -65,9 +72,10 @@ async def create_workspace(req: WorkspaceRequest, request: Request):
 
 
 @router.put("/{workspace_id}", dependencies=[Depends(require_role("operator"))])
-async def update_workspace(workspace_id: str, req: WorkspaceRequest):
+async def update_workspace(workspace_id: str, req: WorkspaceRequest, request: Request):
     """Rename or recolour a workspace, `default` included."""
     check_workspace(workspace_id)
+    _operator_on(request, workspace_id)
     try:
         ws = await workspace_records.update(await get_db(), workspace_id, name=req.name, color=req.color)
     except ValueError as exc:
@@ -77,9 +85,10 @@ async def update_workspace(workspace_id: str, req: WorkspaceRequest):
 
 
 @router.delete("/{workspace_id}", dependencies=[Depends(require_role("operator"))])
-async def remove_workspace(workspace_id: str):
+async def remove_workspace(workspace_id: str, request: Request):
     """Retire a workspace. Refused for `default`, an org's last workspace, and while it holds instances."""
     check_workspace(workspace_id)
+    _operator_on(request, workspace_id)
     try:
         await workspace_records.archive(await get_db(), workspace_id)
     except ValueError as exc:

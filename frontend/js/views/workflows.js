@@ -121,7 +121,7 @@ async function loadWorkflows() {
     });
 
     el.innerHTML = workflows.map(w => `
-      <div class="workflow-row clickable" data-id="${w.id}" onclick="window.__selectWorkflow('${jsStr(w.id)}')" style="${w.is_archived ? 'opacity:0.55' : ''}">
+      <div class="workflow-row clickable" data-id="${attr(w.id)}" onclick="window.__selectWorkflow('${jsStr(w.id)}')" style="${w.is_archived ? 'opacity:0.55' : ''}">
         <span class="status-dot ${w.active ? 'online' : 'offline'}" title="${w.active ? 'Active' : 'Inactive'}"></span>
         <span class="workflow-name">${esc(w.name)}</span>
         ${w.is_archived ? '<span class="pill pill-warning" style="font-size:10px" title="Archived in n8n">ARCHIVED</span>' : ''}
@@ -206,7 +206,8 @@ window.__selectWorkflow = async function(id) {
 
   // Highlight selected row
   document.querySelectorAll('.workflow-row').forEach(r => r.style.background = '');
-  document.querySelector(`.workflow-row[data-id="${id}"]`)?.style.setProperty('background', 'var(--bg-hover)');
+  [...document.querySelectorAll('.workflow-row')].find(r => r.dataset.id === String(id))
+    ?.style.setProperty('background', 'var(--bg-hover)');
 
   try {
     const [wf, execData] = await Promise.all([

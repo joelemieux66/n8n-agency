@@ -35,7 +35,7 @@ from backend.config import (
     workspace_of,
 )
 from backend.modules.n8n_proxy import client
-from backend.roles import require_install_admin
+from backend.roles import authorize_secret_references, require_install_admin
 from backend.workspaces import check_workspace, current_workspace, home_workspace, scope_filter, workspace_visible
 
 logger = logging.getLogger(__name__)
@@ -66,13 +66,6 @@ admin = Depends(require_role("admin"))
 
 
 # ── Models ───────────────────────────────────────────────────────────────────
-
-
-async def authorize_secret_references(request: Request, *values: str) -> None:
-    # Privileged config files support references and pre-encrypted values. API
-    # callers may only select an installation secret with installation authority.
-    if any(value.startswith(("$", "fernet:", "enc:")) for value in values):
-        await require_install_admin(request)
 
 
 class InstanceRequest(BaseModel):

@@ -7,12 +7,13 @@ Secrets never come back: the OIDC client secret is write-only and may be a
 import logging
 from typing import Any, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend import audit, features, n8n_session
 from backend.auth_gate import require_role, require_trusted_request
 from backend.config import get_instance_by_id, resolve_ref
+from backend.roles import authorize_secret_references
 from backend.workspaces import current_workspace, in_scope
 
 logger = logging.getLogger(__name__)
@@ -126,10 +127,12 @@ async def get_identity(instance_id: str, workspace: str = Depends(current_worksp
 
 
 @router.put("/instances/{instance_id}/oidc", dependencies=_WRITE)
-async def save_oidc(instance_id: str, req: OidcRequest, workspace: str = Depends(current_workspace)):
+async def save_oidc(instance_id: str, req: OidcRequest, request: Request,
+                    workspace: str = Depends(current_workspace)):
     """Save the OIDC config. n8n validates the discovery endpoint on save."""
     features.require("sso_ldap")
     inst = _inst(instance_id, workspace)
+    await authorize_secret_references(request, req.clientSecret)
     available, reason = _availability(inst)
     if not available:
         raise HTTPException(status_code=409, detail=reason)

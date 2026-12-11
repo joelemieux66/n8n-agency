@@ -179,8 +179,8 @@ def require_role(min_role: str):
     """Dependency requiring an identity of at least `min_role`.
 
     Returns the user dict. With the gate off every caller is an operator, so
-    viewer and operator routes stay open and admin routes need the token or a
-    listed edge admin (AGD_EDGE_ADMINS).
+    viewer and operator routes stay open and admin routes need the token.
+    AGD_EDGE_ADMINS counts only with the gate on.
     """
     threshold = _ROLE_ORDER.get(min_role, 3)
 

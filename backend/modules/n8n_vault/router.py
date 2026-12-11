@@ -8,12 +8,13 @@ reference into the AGD secrets store, resolved at call time.
 import logging
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend import audit, features, n8n_session
 from backend.auth_gate import require_role, require_trusted_request
 from backend.config import get_instance_by_id, resolve_ref
+from backend.roles import authorize_secret_references
 from backend.workspaces import current_workspace, in_scope
 
 logger = logging.getLogger(__name__)
@@ -123,10 +124,12 @@ async def list_connections(instance_id: str, workspace: str = Depends(current_wo
 
 
 @router.post("/instances/{instance_id}", dependencies=_WRITE, status_code=201)
-async def create_connection(instance_id: str, req: ConnectionRequest, workspace: str = Depends(current_workspace)):
+async def create_connection(instance_id: str, req: ConnectionRequest, request: Request,
+                            workspace: str = Depends(current_workspace)):
     """Create a named provider connection, then test and reload it."""
     features.require("external_secrets")
     inst = _inst(instance_id, workspace)
+    await authorize_secret_references(request, *req.settings.values())
     available, reason = _availability(inst)
     if not available:
         raise HTTPException(status_code=409, detail=reason)

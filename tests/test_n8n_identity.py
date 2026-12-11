@@ -111,7 +111,8 @@ async def test_get_identity_unavailable(client, tmp_data_dir, monkeypatch):
 
 
 @respx.mock
-async def test_save_oidc_resolves_ref_or_keeps_stored_secret(client, sso_instance, monkeypatch):
+async def test_save_oidc_resolves_ref_or_keeps_stored_secret(install_admin_client, sso_instance, monkeypatch):
+    client = install_admin_client
     _as_role(monkeypatch, "admin")
     _login()
     set_secret("OIDC_SECRET", "real-oidc-secret")
@@ -141,6 +142,25 @@ async def test_save_oidc_resolves_ref_or_keeps_stored_secret(client, sso_instanc
 
     _as_role(monkeypatch, "operator")
     assert (await client.put(f"/api/n8n/identity/instances/{INST['id']}/oidc", json=body)).status_code == 403
+
+
+@respx.mock
+async def test_a_workspace_admin_cannot_pick_a_stored_secret_as_the_client_secret(client, sso_instance, monkeypatch):
+    from backend.roles import INSTALL_ADMIN_DETAIL
+
+    _as_role(monkeypatch, "admin")
+    _login()
+    set_secret("OIDC_SECRET", "real-oidc-secret")
+    save = respx.post(f"{N8N}/rest/sso/oidc/config").mock(return_value=httpx.Response(200, json=OIDC))
+    body = {"clientId": "cid2", "clientSecret": "$OIDC_SECRET", "discoveryEndpoint": "https://idp/.well-known/x"}
+    path = f"/api/n8n/identity/instances/{INST['id']}/oidc"
+    r = await client.put(path, json=body)
+    assert r.status_code == 403 and r.json()["detail"].startswith(INSTALL_ADMIN_DETAIL)
+    assert not save.called
+    # A typed secret is the workspace admin's own to send.
+    r = await client.put(path, json={**body, "clientSecret": "typed-by-the-admin"})
+    assert r.status_code == 200, r.text
+    assert json.loads(save.calls.last.request.content)["clientSecret"] == "typed-by-the-admin"
 
 
 @respx.mock

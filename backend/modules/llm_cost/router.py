@@ -20,6 +20,7 @@ from backend.modules.llm_cost.hub import hub, slugify
 from backend.modules.llm_cost.models import HEALTH_OK
 from backend.modules.llm_cost.providers import TYPES, available_types, demo_enabled
 from backend.modules.llm_cost.providers.base import ProviderError, resolve_secret
+from backend.roles import authorize_secret_references
 from backend.workspaces import current_workspace, scope_filter
 
 logger = logging.getLogger(__name__)
@@ -87,6 +88,18 @@ def _clean_options(source_type: str, options: dict) -> dict:
         if key not in out and "default" in field:
             out[key] = field["default"]
     return out
+
+
+def _secret_refs(source_type: str, options: dict) -> list[str]:
+    """The secret references a source's options carry."""
+    cls = TYPES.get(source_type)
+    fields = cls.all_fields() if cls else ()
+    return [options[f["key"]] for f in fields if f.get("type") == "secret" and options.get(f["key"])]
+
+
+def _same_options(a: dict, b: dict) -> bool:
+    """Equal apart from the colour."""
+    return {k: v for k, v in a.items() if k != "accent"} == {k: v for k, v in b.items() if k != "accent"}
 
 
 def _secret_status(source: dict) -> dict:
@@ -243,7 +256,7 @@ async def get_sources():
 
 
 @router.post("/sources", dependencies=_WRITE)
-async def create_source(body: SourceCreate):
+async def create_source(body: SourceCreate, request: Request):
     if body.type not in TYPES or (TYPES[body.type].DEV_ONLY and not demo_enabled()):
         raise HTTPException(status_code=400, detail=f"Unknown source type '{body.type}'")
     name = (body.display_name or TYPES[body.type].DISPLAY_NAME).strip()[:60]
@@ -253,6 +266,7 @@ async def create_source(body: SourceCreate):
     if await store.get_source(source_id):
         raise HTTPException(status_code=409, detail=f"Source '{source_id}' already exists")
     options = _clean_options(body.type, body.options)
+    await authorize_secret_references(request, *_secret_refs(body.type, options))
     created = await store.create_source(source_id, body.type, name, options, body.enabled, body.interval_sec)
     audit.record("llm_cost.source.create", source_id=source_id, source_type=body.type)
     await _request_refresh(source_id)
@@ -260,11 +274,14 @@ async def create_source(body: SourceCreate):
 
 
 @router.put("/sources/{source_id}", dependencies=_WRITE)
-async def update_source(source_id: str, body: SourceUpdate):
+async def update_source(source_id: str, body: SourceUpdate, request: Request):
     current = await store.get_source(source_id)
     if current is None:
         raise HTTPException(status_code=404, detail="Source not found")
     options = _clean_options(current["type"], body.options) if body.options is not None else None
+    # Where a stored secret goes is part of its authorisation: a new URL counts as much as a new reference.
+    if options is not None and not _same_options(options, _clean_options(current["type"], current.get("options"))):
+        await authorize_secret_references(request, *_secret_refs(current["type"], options))
     updated = await store.update_source(source_id, display_name=(body.display_name or "").strip()[:60] or None,
                                         enabled=body.enabled, interval_sec=body.interval_sec, options=options)
     audit.record("llm_cost.source.update", source_id=source_id)
@@ -602,10 +619,11 @@ async def get_settings():
 
 
 @router.put("/settings", dependencies=_WRITE)
-async def put_settings(body: SettingsRequest):
+async def put_settings(body: SettingsRequest, request: Request):
     if body.quota_critical_pct < body.quota_warn_pct:
         raise HTTPException(status_code=400, detail="critical threshold must be at or above warn")
-    values = {**(await store.get_settings()), **body.model_dump(exclude_unset=True)}
+    current = await store.get_settings()
+    values = {**current, **body.model_dump(exclude_unset=True)}
     values["mqtt"] = body.model_dump()["mqtt"] if "mqtt" in body.model_fields_set else values.get("mqtt") or {}
     if not (int(values["lifecycle_critical_days"]) <= int(values["lifecycle_error_days"])
             <= int(values["lifecycle_warn_days"])):
@@ -614,6 +632,10 @@ async def put_settings(body: SettingsRequest):
         ref = str(values["mqtt"].get(key) or "").strip()
         if ref and not _REF_RE.match(ref):
             raise HTTPException(status_code=400, detail=f"mqtt.{key} must be a $SECRET reference")
+    mqtt = store.merge_settings(values)["mqtt"]
+    if mqtt != current["mqtt"]:
+        # The broker address decides where the stored login goes.
+        await authorize_secret_references(request, mqtt.get("username_ref"), mqtt.get("password_ref"))
     saved = await store.save_settings(values)
     audit.record("llm_cost.settings.update")
     return saved

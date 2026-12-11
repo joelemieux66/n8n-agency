@@ -262,7 +262,8 @@ async def test_list_unavailable_reasons(client, tmp_data_dir, monkeypatch):
 
 
 @respx.mock
-async def test_create_resolves_ref_tests_reloads_and_never_stores(client, vault_instance, monkeypatch):
+async def test_create_resolves_ref_tests_reloads_and_never_stores(install_admin_client, vault_instance, monkeypatch):
+    client = install_admin_client  # a `$NAME` in the settings needs installation authority
     _as_role(monkeypatch, "operator")
     _login_route()
     set_secret("INF_CLIENT_SECRET", "real-secret-value")

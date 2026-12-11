@@ -5,7 +5,7 @@ from __future__ import annotations
 import time
 from typing import Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel
 
 from backend import audit
@@ -13,7 +13,7 @@ from backend.auth_gate import require_trusted_request
 from backend.config import get_instance_by_id, update_instance
 from backend.modules.queues import collector, paths, store
 from backend.modules.queues import constants as C
-from backend.roles import require_role
+from backend.roles import is_install_admin, require_role
 from backend.workspaces import current_workspace, in_scope, scope_filter
 
 router = APIRouter(prefix="/api/queues", tags=["queues"])
@@ -108,7 +108,8 @@ async def sample_now(instance_id: str, workspace: str = Depends(current_workspac
 
 
 @router.put("/instances/{instance_id}/config", dependencies=_WRITE)
-async def put_config(instance_id: str, body: QueueConfig, workspace: str = Depends(current_workspace)):
+async def put_config(instance_id: str, body: QueueConfig, request: Request,
+                     workspace: str = Depends(current_workspace)):
     inst = _inst(instance_id, workspace)
     current = paths.queue_config(inst)
     patch = body.model_dump(exclude_none=True)
@@ -121,6 +122,12 @@ async def put_config(instance_id: str, body: QueueConfig, workspace: str = Depen
         patch["thresholds"] = th
     merged = {**current, **patch}
     merged = {k: v for k, v in merged.items() if v not in ("", None) and k not in cleared}
+    # The stored Redis password follows the override only when an installation administrator chose the target.
+    target = (merged.get("redis_host"), merged.get("redis_port"))
+    if target != (current.get("redis_host"), current.get("redis_port")) or not target[0]:
+        merged.pop(paths.REDIS_OVERRIDE_APPROVED, None)
+    if target[0] and {"redis_host", "redis_port"} & body.model_fields_set and is_install_admin(request):
+        merged[paths.REDIS_OVERRIDE_APPROVED] = True
     update_instance(instance_id, {"queue": merged})
     audit.record("queues.config", instance_id=instance_id, keys=sorted(set(patch) | cleared))
     return {"ok": True, "config": merged}
@@ -154,6 +161,9 @@ def _fix(src: str, error: str, inst: dict) -> str:
                     "Managed bundles and releases get both on their next redeploy.")
         return "The main's /metrics endpoint did not answer over the instance URL."
     if src == "redis":
+        if paths.PASSWORD_WITHHELD in error:
+            return ("The Redis host override was not saved by an installation administrator, so the stored "
+                    "password is not sent to it. An installation administrator saves the override again to allow it.")
         if "redis_host" in error or "port-forward" in error:
             return "Set queue.redis_host (and redis_port) to a Redis this dashboard can reach, read-only."
         if "no running redis" in error:

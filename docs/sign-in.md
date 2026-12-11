@@ -10,7 +10,7 @@ A third mode, `cloud` (signup, social sign-in, several organizations per user), 
 
 | `AGD_AUTH_MODE` | Who gets in | Accounts |
 |---|---|---|
-| `edge` (default when unset or unknown) | A request carrying `Cf-Access-Authenticated-User-Email` or `X-Forwarded-User` from the reverse proxy, or `Authorization: Bearer <AGD_ADMIN_TOKEN>`. Enforced only when `AGD_REQUIRE_AUTH=true`. | None. An identity listed in `AGD_EDGE_ADMINS` is admin, any other edge identity is operator. With `AGD_REQUIRE_AUTH` off every caller is operator. |
+| `edge` (default when unset or unknown) | A request carrying `Cf-Access-Authenticated-User-Email` or `X-Forwarded-User` from the reverse proxy, or `Authorization: Bearer <AGD_ADMIN_TOKEN>`. Enforced only when `AGD_REQUIRE_AUTH=true`. | None. An identity listed in `AGD_EDGE_ADMINS` is admin, any other edge identity is operator. With `AGD_REQUIRE_AUTH` off every caller is operator and the headers are ignored. |
 | `local` | A session cookie, the admin bearer, or a route's own token. Every other `/api/*` call answers `401 login_required`. | One org (`default`). No signup. |
 | `cloud` (not supported in this release; starts only with `AGD_ALLOW_CLOUD_MODE=true`) | Same as `local`. | Signup with email confirmation, social sign-in, a personal org per user, more orgs on request. |
 

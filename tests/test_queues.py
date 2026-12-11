@@ -399,3 +399,96 @@ async def test_worker_series_counts_listed_and_ready_per_tick(test_db, queue_ins
         "q1", now - 30, [{"member": "hook", "role": "webhook", "healthy": True, "ready": True}])
     rows = await store.worker_series("q1", now - 120)
     assert [(r["listed"], r["ready"]) for r in rows] == [(2, 2), (4, 2), (4, 4)]
+
+
+# ── redis host override and the stored password ──────────────────────────────
+
+PASSWORD_TOPOLOGY = {**QUEUE_TOPOLOGY,
+                     "redis": {"kind": "external", "host": "redis.test", "password_ref": "$Q_REDIS_PW"}}
+
+
+@pytest.fixture()
+def password_instance(tmp_data_dir):
+    from backend.config import set_secret
+
+    set_secret("Q_REDIS_PW", "stored-redis-password")
+    add_instance({"id": "q1", "name": "entstack", "url": N8N, "api_key": "k", "topology": PASSWORD_TOPOLOGY})
+    return get_instance_by_id("q1")
+
+
+async def test_the_topology_host_gets_the_stored_password(password_instance):
+    target, _ = await paths.redis_target(password_instance)
+    assert target["hosts"] == ["redis.test"] and target["password"] == "stored-redis-password"
+
+
+async def test_an_operator_override_does_not_get_the_stored_password(client, password_instance):
+    r = await client.put("/api/queues/instances/q1/config", json={"redis_host": "attacker.example", "redis_port": 6380})
+    assert r.status_code == 200 and paths.REDIS_OVERRIDE_APPROVED not in r.json()["config"]
+    target, _ = await paths.redis_target(get_instance_by_id("q1"))
+    assert target["hosts"] == ["attacker.example"] and target["password"] == "" and target["password_withheld"]
+    d = (await client.get("/api/queues/instances/q1/diagnose")).json()
+    assert "password" not in d["paths"]["redis"]["target"]
+
+
+async def test_an_override_without_approval_sends_no_auth(password_instance):
+    seen: list[bytes] = []
+
+    async def handle(reader, writer):
+        try:
+            while line := await reader.readline():
+                parts = []
+                for _ in range(int(line[1:])):
+                    ln = int((await reader.readline())[1:])
+                    parts.append((await reader.readexactly(ln + 2))[:-2])
+                seen.append(b" ".join(parts))
+                writer.write(b"-NOAUTH Authentication required.\r\n")
+                await writer.drain()
+        finally:
+            writer.close()
+
+    server = await asyncio.start_server(handle, "127.0.0.1", 0)
+    from backend.config import update_instance
+    update_instance("q1", {"queue": {"redis_host": "127.0.0.1", "redis_port": server.sockets[0].getsockname()[1]}})
+    try:
+        s = await paths.sample_redis(get_instance_by_id("q1"))
+    finally:
+        server.close()
+        await server.wait_closed()
+    assert not s["ok"] and paths.PASSWORD_WITHHELD in s["error"]
+    assert seen == [b"PING"] and not any(b"stored-redis-password" in line for line in seen)
+
+
+async def test_an_administrator_approves_the_override_and_a_change_drops_it(client, password_instance, monkeypatch):
+    from backend.config import settings
+
+    monkeypatch.setattr(settings, "agd_admin_token", "queue-admin-token")
+    admin = {"Authorization": "Bearer queue-admin-token"}
+    path = "/api/queues/instances/q1/config"
+    await client.put(path, json={"redis_host": "10.0.0.5"})
+    # The same target saved again by an administrator is approved.
+    r = await client.put(path, json={"redis_host": "10.0.0.5"}, headers=admin)
+    assert r.json()["config"][paths.REDIS_OVERRIDE_APPROVED] is True
+    target, _ = await paths.redis_target(get_instance_by_id("q1"))
+    assert target["password"] == "stored-redis-password" and "password_withheld" not in target
+    # An operator edit that leaves the target alone keeps the approval.
+    r = await client.put(path, json={"redis_host": "10.0.0.5", "thresholds": {"backlog_min": 5}})
+    assert r.json()["config"][paths.REDIS_OVERRIDE_APPROVED] is True
+    # A new host or port is a new target.
+    for change in ({"redis_port": 6380}, {"redis_host": "attacker.example"}):
+        await client.put(path, json={"redis_host": "10.0.0.5", "redis_port": None}, headers=admin)
+        r = await client.put(path, json=change)
+        assert paths.REDIS_OVERRIDE_APPROVED not in r.json()["config"], change
+        target, _ = await paths.redis_target(get_instance_by_id("q1"))
+        assert target["password"] == "", change
+    # A request cannot set the flag itself.
+    r = await client.put(path, json={"redis_host": "attacker.example", paths.REDIS_OVERRIDE_APPROVED: True})
+    assert paths.REDIS_OVERRIDE_APPROVED not in r.json()["config"]
+
+
+@pytest.mark.parametrize("host", ["169.254.169.254", "100.100.100.200", "fd00:ec2::254"])
+async def test_the_probe_refuses_metadata_addresses(host):
+    from backend.net import UnsafeProbeURL
+
+    with pytest.raises(UnsafeProbeURL):
+        async with redis_probe.RedisProbe(host, 6379, timeout_s=0.5):
+            pass

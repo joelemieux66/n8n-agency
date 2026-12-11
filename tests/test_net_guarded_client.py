@@ -214,3 +214,29 @@ def test_user_url_fetch_sites_use_the_guarded_client(path, plain):
     assert "guarded_client(" in text, f"{path} no longer uses guarded_client"
     found = len(re.findall(r"httpx\.AsyncClient\(", text))
     assert found == plain, f"{path}: {found} plain httpx.AsyncClient( calls, expected {plain}"
+
+
+# Cloud metadata services that are not link-local.
+METADATA = ["fd00:ec2::254", "100.100.100.200", "192.0.0.192", "168.63.129.16", "::ffff:100.100.100.200"]
+
+
+@pytest.mark.parametrize("address", METADATA)
+@pytest.mark.parametrize("cloud", [False, True])
+def test_metadata_addresses_outside_link_local_are_refused(monkeypatch, address, cloud):
+    monkeypatch.setattr(net, "_public_only", lambda: cloud)
+    _resolves_to(monkeypatch, address)
+    with pytest.raises(net.UnsafeProbeURL):
+        net.checked_addresses("metadata.example", 80)
+    if not cloud:
+        with pytest.raises(net.UnsafeProbeURL):
+            net.assert_safe_probe_url("http://metadata.example/latest")
+
+
+def test_an_allowlist_does_not_readmit_a_metadata_address(monkeypatch):
+    monkeypatch.setattr(settings, "agd_egress_allow_cidrs", "100.64.0.0/10, fd00::/8")
+    for address in ("100.100.100.200", "fd00:ec2::254"):
+        _resolves_to(monkeypatch, address)
+        with pytest.raises(net.UnsafeProbeURL):
+            net.checked_addresses("metadata.example", 80)
+    _resolves_to(monkeypatch, "100.100.100.201")
+    assert net.checked_addresses("neighbour.example", 80) == ["100.100.100.201"]

@@ -51,6 +51,18 @@ async def test_org_administration_is_refused_without_the_admin_token(client, ope
     assert "AGD_ADMIN_TOKEN" in detail and TOKEN not in detail
 
 
+async def test_a_listed_edge_name_in_a_header_is_still_a_member(client, open_edge, monkeypatch):
+    """AGD_EDGE_ADMINS has no effect while the gate is off: the header is whatever the caller typed."""
+    monkeypatch.setattr(settings, "agd_edge_admins", "boss@example.com")
+    spoofed = {"X-Forwarded-User": "boss@example.com"}
+    assert (await client.get("/api/orgs/default", headers=spoofed)).json()["my_role"] == "member"
+    r = await client.post("/api/orgs/default/api-keys", json={"name": "k", "role": "admin"}, headers=spoofed)
+    assert r.status_code == 403 and r.json()["detail"].startswith(INSTALL_ADMIN_DETAIL)
+    for header in ("X-Forwarded-User", "Cf-Access-Authenticated-User-Email"):
+        r = await client.get("/api/orgs/default/members", headers={header: "boss@example.com"})
+        assert r.status_code == 403, header
+
+
 async def test_the_admin_token_is_the_owner(client, open_edge):
     assert (await client.get("/api/orgs/default", headers=BEARER)).json()["my_role"] == "owner"
     for path in ("/api/orgs/default/members", "/api/orgs/default/api-keys", "/api/orgs/default/ingest-tokens"):

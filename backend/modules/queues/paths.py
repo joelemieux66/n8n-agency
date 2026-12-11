@@ -16,7 +16,7 @@ from backend import n8n_topology as nt
 from backend.config import resolve_ref
 from backend.modules.queues import constants as C
 from backend.modules.queues.redis_probe import RedisProbe, RedisProbeError
-from backend.net import guarded_client, tls_verify_for_instance
+from backend.net import UnsafeProbeURL, guarded_client, tls_verify_for_instance
 
 logger = logging.getLogger(__name__)
 
@@ -27,6 +27,11 @@ def topology_of(inst: dict) -> nt.Topology:
 
 def is_queue_mode(inst: dict) -> bool:
     return topology_of(inst).mode == "queue"
+
+
+# Set on the queue config when an installation administrator saved the Redis host override.
+REDIS_OVERRIDE_APPROVED = "redis_host_approved"
+PASSWORD_WITHHELD = "password withheld"
 
 
 def queue_config(inst: dict) -> dict:
@@ -203,7 +208,11 @@ async def redis_target(inst: dict) -> tuple[Optional[dict], str]:
         password = ""
     base = {"port": t.redis.port or 6379, "password": password, "db": t.redis.db or 0, "tls": bool(t.redis.tls)}
     if q.get("redis_host"):
-        return {**base, "hosts": [q["redis_host"]], "port": int(q.get("redis_port") or base["port"])}, ""
+        target = {**base, "hosts": [q["redis_host"]], "port": int(q.get("redis_port") or base["port"])}
+        if password and not q.get(REDIS_OVERRIDE_APPROVED):
+            # An operator can point the override anywhere; the topology's password does not follow it.
+            target.update(password="", password_withheld=True)
+        return target, ""
     if t.redis.kind == "external":
         if not t.redis.host:
             return None, "external redis has no host"
@@ -260,9 +269,11 @@ async def sample_redis(inst: dict) -> dict:
                 "key_prefix": f"{prefix}:{C.QUEUE_NAME}",
             }
             return _sample("redis", **counts, redis=redis)
-        except (OSError, asyncio.TimeoutError, RedisProbeError) as exc:
+        except (OSError, asyncio.TimeoutError, RedisProbeError, UnsafeProbeURL) as exc:
             last_err = f"{host}: {type(exc).__name__} {exc}".strip()
             continue
+    if target.get("password_withheld"):
+        last_err = f"{last_err} ({PASSWORD_WITHHELD}: the host override is not approved)"
     return _fail("redis", last_err)
 
 

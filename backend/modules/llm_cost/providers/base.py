@@ -51,13 +51,13 @@ class Http:
 
     async def request_json(self, method: str, url: str, headers: Optional[dict] = None,
                            params: Optional[dict] = None) -> Any:
-        from backend.net import tls_verify
+        from backend.net import guarded_client, tls_verify
 
         try:
             if self._client is not None:
                 resp = await self._client.request(method, url, headers=headers, params=params)
             else:
-                async with httpx.AsyncClient(timeout=self.timeout, verify=tls_verify()) as client:
+                async with guarded_client(timeout=self.timeout, verify=tls_verify()) as client:
                     resp = await client.request(method, url, headers=headers, params=params)
         except httpx.HTTPError as exc:
             raise ProviderError(f"{type(exc).__name__} reaching {httpx.URL(url).host}") from exc

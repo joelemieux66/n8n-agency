@@ -49,12 +49,19 @@ def _egress_allow_networks() -> list:
     return nets
 
 
+# Cloud metadata services outside link-local space: AWS (IPv6), Alibaba, Oracle, Azure WireServer.
+_METADATA = tuple(ipaddress.ip_network(n) for n in (
+    "fd00:ec2::254/128", "100.100.100.200/32", "192.0.0.192/32", "168.63.129.16/32"))
+
+
 def _refusal(ip, *, public: bool, allow_nets: list, additive: bool = False) -> str:
     """Why an address may not be dialed. Empty when it may.
 
     `additive`: the allowlist adds private ranges to the public internet instead of replacing it.
     """
     ip = getattr(ip, "ipv4_mapped", None) or ip
+    if any(ip in net for net in _METADATA):
+        return "Target address is not allowed"
     if public:
         if any(ip in net for net in allow_nets):
             return ""
@@ -76,10 +83,10 @@ def assert_safe_probe_url(raw: str, *, allowlist_additive: bool = False) -> str:
     Self-hosted services (Ollama, MCP servers, Qdrant, LAN n8n) legitimately run
     on loopback or a private LAN/Docker host, so those ranges stay allowed by
     default — blocking RFC1918 would break the product's core use case. We block
-    the SSRF targets that are never a real service: the cloud metadata endpoint
-    and link-local space (169.254.0.0/16, fe80::/10), multicast, and
-    reserved/unspecified addresses. Hostnames are resolved so a name pointing at
-    metadata is caught too.
+    the SSRF targets that are never a real service: the cloud metadata endpoints
+    (link-local space, 169.254.0.0/16 and fe80::/10, plus the addresses in
+    `_METADATA`), multicast, and reserved/unspecified addresses. Hostnames are
+    resolved so a name pointing at metadata is caught too.
 
     An operator who wants a tighter boundary sets ``AGD_EGRESS_ALLOW_CIDRS``;
     then every resolved address must also fall inside one of those ranges, which

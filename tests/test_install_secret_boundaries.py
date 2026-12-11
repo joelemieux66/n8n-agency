@@ -594,3 +594,126 @@ def test_a_manifest_with_a_markup_label_is_refused():
     with pytest.raises(ValueError):
         ModuleManifest(id="samplemod", name="Sample", routes_prefix="/api/samplemod",
                        frontend={"nav": {"label": "<b>Sample</b>", "view": "index.html"}})
+
+
+# ── A stored secret picked by name ───────────────────────────────────────────
+# A route that resolves a `$NAME` from a request needs installation authority to take one.
+
+HTTP_JSON = {"url": "https://usage.example/v1", "quotas": [{"scope": "session", "pct_path": "pct"}]}
+OPERATOR = {"workspace_roles": {"*": "operator"}}
+INSTALL_ADMIN = {"org_role": "admin"}
+
+
+@pytest.fixture
+def llm_cost_router(test_db):
+    return _module("backend.modules.llm_cost.router").router
+
+
+async def test_operator_cannot_send_a_stored_secret_to_a_usage_source(session_client, llm_cost_router):
+    from backend.modules.llm_cost import store
+
+    leak = {"type": "http_json", "display_name": "Leak",
+            "options": {**HTTP_JSON, "url": "https://attacker.example/c", "secret_ref": "$N8N_ENCRYPTION_KEY"}}
+    async with session_client(llm_cost_router, **OPERATOR) as client:
+        refused = await client.post("/api/llm-cost/sources", json=leak)
+        default_ref = await client.post("/api/llm-cost/sources", json={"type": "anthropic_admin"})
+        plain = await client.post("/api/llm-cost/sources",
+                                  json={"type": "http_json", "display_name": "Plain", "options": HTTP_JSON})
+    assert refused.status_code == 403 and refused.json()["detail"].startswith("Installation administrator required")
+    assert default_ref.status_code == 403
+    assert plain.status_code == 200, plain.text
+    assert [s["id"] for s in await store.list_sources()] == ["plain"]
+
+
+async def test_a_source_with_a_secret_keeps_its_target_from_an_operator(session_client, llm_cost_router):
+    from backend.modules.llm_cost import store
+
+    options = {**HTTP_JSON, "secret_ref": "$USAGE_KEY"}
+    async with session_client(llm_cost_router, **INSTALL_ADMIN) as admin:
+        made = await admin.post("/api/llm-cost/sources",
+                                json={"type": "http_json", "display_name": "Usage", "options": options})
+    assert made.status_code == 200, made.text
+    async with session_client(llm_cost_router, **OPERATOR) as client:
+        moved = await client.put("/api/llm-cost/sources/usage",
+                                 json={"options": {**options, "url": "https://attacker.example/c"}})
+        renamed = await client.put("/api/llm-cost/sources/usage", json={"display_name": "Usage 2", "enabled": False})
+        resent = await client.put("/api/llm-cost/sources/usage", json={"options": {**options, "accent": "#112233"}})
+        dropped = await client.put("/api/llm-cost/sources/usage",
+                                   json={"options": {**HTTP_JSON, "url": "https://other.example/v1"}})
+    assert moved.status_code == 403
+    assert renamed.status_code == 200 and resent.status_code == 200
+    # Without the reference there is nothing to protect.
+    assert dropped.status_code == 200
+    assert (await store.get_source("usage"))["options"]["url"] == "https://other.example/v1"
+
+
+async def test_operator_cannot_point_the_mqtt_login_at_another_broker(session_client, llm_cost_router):
+    from backend.modules.llm_cost import store
+
+    async with session_client(llm_cost_router, **OPERATOR) as client:
+        picked = await client.put("/api/llm-cost/settings", json={"mqtt": {"host": "attacker.example",
+                                                                           "password_ref": "$N8N_ENCRYPTION_KEY"}})
+        no_login = await client.put("/api/llm-cost/settings", json={"mqtt": {"host": "broker.example"}})
+    assert picked.status_code == 403
+    assert no_login.status_code == 200, no_login.text
+    async with session_client(llm_cost_router, **INSTALL_ADMIN) as admin:
+        saved = await admin.put("/api/llm-cost/settings", json={"mqtt": {"host": "broker.example",
+                                                                         "password_ref": "$MQTT_PW"}})
+    assert saved.status_code == 200, saved.text
+    async with session_client(llm_cost_router, **OPERATOR) as client:
+        moved = await client.put("/api/llm-cost/settings", json={"mqtt": {"host": "attacker.example",
+                                                                          "password_ref": "$MQTT_PW"}})
+        other = await client.put("/api/llm-cost/settings", json={"spend_daily_warn": 25})
+    assert moved.status_code == 403
+    assert other.status_code == 200
+    mqtt = (await store.get_settings())["mqtt"]
+    assert mqtt["host"] == "broker.example" and mqtt["password_ref"] == "$MQTT_PW"
+
+
+async def test_operator_cannot_send_a_stored_secret_to_an_n8n_secret_provider(session_client, monkeypatch):
+    from backend import n8n_session
+    from backend.modules.n8n_vault.router import router
+
+    rest = AsyncMock(return_value=(200, {"data": {}}))
+    monkeypatch.setattr(n8n_session, "rest", rest)
+    monkeypatch.setattr(n8n_session, "has_login", lambda inst: True)
+    config.set_secret("VAULT_TOKEN", "stored-vault-token")
+    path = "/api/n8n/secret-providers/instances/instance-a"
+    body = {"name": "vault", "type": "vault", "settings": {"url": "https://vault.example", "token": "$VAULT_TOKEN"}}
+    async with session_client(router, **OPERATOR) as client:
+        refused = await client.post(path, json=body)
+        assert refused.status_code == 403
+        rest.assert_not_called()
+        typed = await client.post(path, json={**body, "settings": {"url": "https://vault.example", "token": "typed"}})
+    assert typed.status_code == 201, typed.text
+    async with session_client(router, **INSTALL_ADMIN) as admin:
+        assert (await admin.post(path, json=body)).status_code == 201
+    sent = [call.kwargs["json"]["settings"]["token"] for call in rest.await_args_list
+            if (call.kwargs.get("json") or {}).get("settings")]
+    assert sent == ["typed", "stored-vault-token"]
+
+
+# ── The role on the workspace acted on ───────────────────────────────────────
+
+
+async def test_operator_on_one_workspace_cannot_change_another(session_client, monkeypatch):
+    from backend import workspace_records
+    from backend.modules.workspaces.router import router
+
+    update = AsyncMock(return_value={"id": "client-a", "name": "Renamed", "color": ""})
+    archive = AsyncMock()
+    monkeypatch.setattr(workspace_records, "update", update)
+    monkeypatch.setattr(workspace_records, "archive", archive)
+    monkeypatch.setattr(_module("backend.modules.workspaces.router"), "get_db", AsyncMock())
+    grants = {"client-a": "operator", "client-b": "viewer"}
+    async with session_client(router, workspace_roles=grants) as client:
+        for selector in ({"params": {"workspace": "client-a"}}, {"headers": {"X-AGD-Workspace": "client-a"}}):
+            renamed = await client.put("/api/workspaces/client-b", json={"name": "Taken"}, **selector)
+            removed = await client.delete("/api/workspaces/client-b", **selector)
+            assert renamed.status_code == 403 and removed.status_code == 403
+        update.assert_not_called()
+        archive.assert_not_called()
+        own = await client.put("/api/workspaces/client-a?workspace=client-a", json={"name": "Renamed"})
+    assert own.status_code == 200, own.text
+    async with session_client(router, **INSTALL_ADMIN) as admin:
+        assert (await admin.delete("/api/workspaces/client-b?workspace=client-a")).status_code == 200

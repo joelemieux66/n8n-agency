@@ -5,9 +5,9 @@ Edge mode has no accounts; identity comes from the edge (Cloudflare Access
 headers) or the admin bearer token, mapped onto a role:
 
   - admin bearer token                          -> admin
+  - AGD_REQUIRE_AUTH off (open install)         -> operator, whatever the edge header says
   - edge identity listed in AGD_EDGE_ADMINS     -> admin
   - any other edge identity                     -> operator
-  - AGD_REQUIRE_AUTH off (dev / behind Access)  -> operator (today's effective posture)
   - otherwise                                   -> "" (anonymous, refused)
 
 The admin bearer is admin in every mode.
@@ -43,12 +43,23 @@ def resolve_role(request: Request) -> str:
     if mode.effective() != "edge":
         ctx = request.scope.get("agd_session") if hasattr(request, "scope") else None
         return access.workspace_role(ctx, access.requested_workspace(request))
+    if not settings.agd_require_auth:
+        # Open install: nothing verifies the edge header, so it names nobody.
+        return "operator"
     ident = edge_identity(request)
     if ident:
         return "admin" if ident.lower() in edge_admins() else "operator"
-    if not settings.agd_require_auth:
-        return "operator"
     return ""
+
+
+def role_on(request: Request, workspace_id: str) -> str:
+    """The caller's role on one workspace, whichever workspace the request selected."""
+    from backend.auth import access, mode
+
+    if mode.effective() == "edge" or _admin_token_ok(request):
+        return resolve_role(request)
+    ctx = request.scope.get("agd_session") if hasattr(request, "scope") else None
+    return access.workspace_role(ctx, workspace_id)
 
 
 def install_role(request: Request) -> str:
@@ -130,6 +141,20 @@ async def require_install_admin(request: Request) -> None:
     if is_install_admin(request):
         return
     raise HTTPException(status_code=403, detail=INSTALL_ADMIN_DETAIL + _open_edge_hint(request))
+
+
+def is_secret_reference(value) -> bool:
+    """A `$NAME` reference into the secret store, or a value encrypted with the installation key."""
+    return isinstance(value, str) and value.strip().startswith(("$", "fernet:", "enc:"))
+
+
+async def authorize_secret_references(request: Request, *values) -> None:
+    """403 unless the caller is an installation administrator, when any value selects a stored secret.
+
+    Every route that takes a reference from a request and later resolves it calls this first.
+    """
+    if any(is_secret_reference(value) for value in values):
+        await require_install_admin(request)
 
 
 def require_install_role(minimum: str):

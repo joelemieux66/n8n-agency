@@ -17,7 +17,8 @@ function inline(s) {
     .replace(/`([^`]+)`/g, `<code style="${CODE_STYLE}">$1</code>`)
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\*(.+?)\*/g, '<em>$1</em>')
-    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, (m, label, url) => {
+    // A code block placeholder (NUL) never sits inside a link target: it would expand inside the attribute.
+    .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)\x00]+)\)/g, (m, label, url) => {
       // url comes from escaped text; undo &amp; before attr() escapes it again.
       const target = url.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'")
         .replace(/&lt;/g, '<').replace(/&gt;/g, '>');

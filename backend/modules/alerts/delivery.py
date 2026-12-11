@@ -20,6 +20,7 @@ from backend.jobs import LeaderLoop
 from backend.modules.alerts import constants as C
 from backend.modules.alerts import render, routing, signing, store
 from backend.modules.notifications.sinks import discord, slack
+from backend.net import guarded_client
 
 logger = logging.getLogger(__name__)
 
@@ -169,7 +170,7 @@ async def _send_webhook(dest: dict, payload: dict, notification_id: str) -> None
     body = json.dumps(body_obj, separators=(",", ":"), default=str).encode()
     hdrs = signing.headers(cfg, notification_id, body)
     try:
-        async with httpx.AsyncClient(timeout=C.WEBHOOK_TIMEOUT_SEC, follow_redirects=False) as client:
+        async with guarded_client(timeout=C.WEBHOOK_TIMEOUT_SEC, follow_redirects=False) as client:
             r = await client.post(url, content=body, headers=hdrs)
     except httpx.HTTPError as exc:
         raise Failed(f"The request could not be made ({type(exc).__name__}).") from exc

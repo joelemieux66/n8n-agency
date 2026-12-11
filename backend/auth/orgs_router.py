@@ -54,8 +54,9 @@ async def caller(request: Request, org: str) -> dict[str, Any]:
     Session: the membership on the active org. Edge mode and the admin token
     apply to `default` only: listed edge admins are owners, other edge
     identities members (read only here). On an open install (edge mode, gate
-    off) a caller with no identity is a member too: organisation administration
-    needs the admin token there, like every other installation-admin surface.
+    off) every caller is a member, whatever the edge header says: organisation
+    administration needs the admin token there, like every other
+    installation-admin surface.
     """
     ctx = middleware.session_ctx(request)
     if ctx is not None:
@@ -68,16 +69,17 @@ async def caller(request: Request, org: str) -> dict[str, Any]:
     if _admin_token_ok(request):
         return {"user_id": "admin-token", "org_role": "owner", "session": None}
     if mode.effective() == "edge":
+        from backend.config import settings
+
+        if not settings.agd_require_auth:
+            # Nothing verifies the edge header here, so it names nobody.
+            # The refusal names the admin token, so the UI offers the unlock (frontend/js/api.js).
+            return {"user_id": "anonymous", "org_role": "member", "session": None,
+                    "refusal": INSTALL_ADMIN_DETAIL + _open_edge_hint(request)}
         ident = edge_identity(request)
         if ident:
             role = "owner" if ident.lower() in edge_admins() else "member"
             return {"user_id": ident, "org_role": role, "session": None}
-        from backend.config import settings
-
-        if not settings.agd_require_auth:
-            # The refusal names the admin token, so the UI offers the unlock (frontend/js/api.js).
-            return {"user_id": "anonymous", "org_role": "member", "session": None,
-                    "refusal": INSTALL_ADMIN_DETAIL + _open_edge_hint(request)}
     raise HTTPException(status_code=401, detail="login_required")
 
 

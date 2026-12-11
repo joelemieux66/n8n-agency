@@ -10,6 +10,8 @@ import asyncio
 import ssl
 from typing import Any, Optional
 
+from backend.net import checked_addresses
+
 ALLOWED = frozenset({"PING", "INFO", "LLEN", "ZCARD", "SCARD", "AUTH", "SELECT"})
 
 
@@ -60,8 +62,19 @@ class RedisProbe:
 
     async def __aenter__(self) -> "RedisProbe":
         ctx = ssl.create_default_context() if self.tls else None
-        self._r, self._w = await asyncio.wait_for(
-            asyncio.open_connection(self.host, self.port, ssl=ctx), self.timeout_s)
+        # Resolve, check and dial one address, as the HTTP clients do. Raises UnsafeProbeURL when refused.
+        ips = await asyncio.wait_for(asyncio.to_thread(checked_addresses, self.host, self.port), self.timeout_s)
+        last: Optional[Exception] = None
+        for ip in ips:
+            try:
+                self._r, self._w = await asyncio.wait_for(
+                    asyncio.open_connection(ip, self.port, ssl=ctx, server_hostname=self.host if ctx else None),
+                    self.timeout_s)
+                break
+            except (OSError, asyncio.TimeoutError) as exc:
+                last = exc
+        else:
+            raise last or OSError(f"{self.host} has no address")
         if self.password:
             await self.cmd("AUTH", self.password)
         if self.db:

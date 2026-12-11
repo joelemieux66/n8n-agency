@@ -91,7 +91,7 @@ The Overview has a Workers card for the selected instance only: the `workers N/M
 | `AGD_QUEUE_TICK_SEC` | `5` | Seconds between samples. Floor 1 |
 | `AGD_QUEUE_SAMPLES_RETENTION_DAYS` | `7` | Days of raw samples kept in `queue_samples` and `worker_samples`. Pruned hourly. Floor 1 |
 | `queue.thresholds` (per instance) | 50, 300, 120 | `backlog_min`, `backlog_sustained_sec`, `starved_sustained_sec` |
-| `queue.redis_host`, `queue.redis_port` (per instance) | none | A Redis the app can reach, when the topology's own is not reachable |
+| `queue.redis_host`, `queue.redis_port` (per instance) | none | A Redis the app can reach, when the topology's own is not reachable. The topology's Redis password is sent to it only when an installation administrator saved the override |
 | `queue.metrics_prefix` (per instance) | `n8n_` | Match a non-default `N8N_METRICS_PREFIX`. API only |
 | `queue.bull_prefix` (per instance) | topology prefix, else `bull` | Match a non-default `QUEUE_BULL_PREFIX`. API only |
 

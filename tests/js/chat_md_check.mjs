@@ -47,8 +47,16 @@ const HOSTILE = [
   '```html\n<img src=x onerror=alert(1)>\n```',
   '\x00CB0\x00 <b>x</b>',
   'Error: <img src=x onerror=alert(1)>',
+  // A code block inside a link target: its placeholder must not expand inside the href.
+  '[x](https://ok.example/```\ncode\n```)',
+  '[x](https://ok.example/?q=```js\n" onmouseover="alert(1)\n```)',
 ];
 for (const input of HOSTILE) noForeignMarkup(render(input), JSON.stringify(input));
+
+// A link target never holds markup, and the code block is still shown.
+const fenced = render('[x](https://ok.example/```\ncode\n```)');
+for (const m of fenced.matchAll(/href="([^"]*)"/g)) assert.ok(!/[<>\x00]/.test(m[1]), `markup in a link target: ${m[1]}`);
+assert.ok(/<pre[^>]*><code>code\n<\/code><\/pre>/.test(fenced), fenced);
 
 // The text the model wrote is still shown.
 assert.ok(render('<img src=x onerror=alert(1)>').includes('&lt;img src=x onerror=alert(1)&gt;'));

@@ -208,6 +208,10 @@ function loadView(file, returns, given = {}) {
 
 {
   const workflows = read('frontend', 'js', 'views', 'workflows.js');
+  check('the workflow id from n8n is escaped in the row attribute',
+    workflows.includes('data-id="${attr(w.id)}"') && !/data-id="\$\{w\.id\}"/.test(workflows));
+  check('the selected row is found by its dataset, not by a selector built from the id',
+    !/querySelector\(`[^`]*\$\{id\}/.test(workflows));
   check('AI analysis goes through the chat renderer', workflows.includes("renderChatMarkdown(answer || 'No response')"));
   check('AI analysis is not put in an inline handler', !/onclick="navigator\.clipboard\.writeText\(\$\{/.test(workflows));
   check('AI analysis is not formatted by hand', !workflows.includes(".replace(/\\n/g, '<br>')"));

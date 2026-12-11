@@ -30,6 +30,16 @@ def test_gate_off_means_operator(monkeypatch):
     assert roles.resolve_role(_req()) == "operator"
 
 
+def test_gate_off_ignores_the_edge_header(gated, monkeypatch):
+    """Nothing verifies the header on an open install, so a listed name is no administrator."""
+    monkeypatch.setattr(settings, "agd_require_auth", False)
+    listed = _req({"X-Forwarded-User": "boss@example.com"})
+    assert roles.resolve_role(listed) == "operator"
+    assert roles.resolve_role(_req({"Cf-Access-Authenticated-User-Email": "ops@example.com"})) == "operator"
+    assert not roles.is_install_admin(listed)
+    assert roles.resolve_role(_req({"Authorization": "Bearer tok-123"})) == "admin"
+
+
 def test_admin_token_is_admin(gated):
     assert roles.resolve_role(_req({"Authorization": "Bearer tok-123"})) == "admin"
     assert roles.resolve_role(_req({"Authorization": "Bearer wrong"})) == ""
