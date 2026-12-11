@@ -4,5 +4,14 @@
     "lint-and-test",
     "kubernetes-kind"
   ],
-  "scan_tools": []
+  "bench_hide": [
+    "CHANGELOG.md",
+    "tests/test_scan_low_fixes.py",
+    "tests/test_tenancy_install_data.py",
+    "tests/test_alerts.py",
+    "tests/js/review_agents.test.js",
+    "tests/js/review_review.test.js",
+    "tests/js/review_bench.test.js",
+    "tests/test_review_kit.py"
+  ]
 }

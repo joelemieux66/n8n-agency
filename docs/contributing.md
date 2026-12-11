@@ -147,6 +147,7 @@ ruff check .
 - **Comments.** Short. What the code is and does. Rationale goes in the commit message or a spec.
 - **Docs.** No em-dashes. Plain English. First line `Last updated: YYYY-MM-DD`.
 - **CHANGELOG.** A commit that changes runtime behavior adds a dated entry under `[Unreleased]` in `CHANGELOG.md`.
+- **Branches and review.** Every change goes to `main` through a pull request from a `joe/<feature>` branch, reviewed with the `change-review` skill and merged by squash after the merge gate passes. GitHub enforces the PR and the CI checks; the gate enforces the review. Steps: [review-process.md](review-process.md).
 - **Commits.** Conventional prefixes (`feat:`, `fix:`, `docs:`, `chore:`). Author only; no `Co-Authored-By` or other trailers. No commit hook is checked into this repo, so this is by convention.
 - **Secrets.** Never in code or in a config value as plain text. Use the secret store (`$NAME`) or the environment.
 - **State.** New persistent state goes in a table. For a small keyed registry use a `state_store.RowStore` and write single rows (`put`, `delete`, `mutate`); do not add a JSON file under `data/` with load, change, save.
