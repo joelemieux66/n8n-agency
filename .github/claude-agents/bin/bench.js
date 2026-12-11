@@ -8,7 +8,7 @@
 // The copy is the committed tree at HEAD, without .github/claude-agents (the reviewer files, the cases, this script)
 // and without the files config.json lists under bench_hide, with a fresh history of two commits: "base", then
 // "change" with every case applied. So nothing in the copy names the planted bugs. Review it in diff mode with
-// BASE=HEAD~1, one findings file per reviewer, then: node .github/claude-agents/bin/bench-score.js <findings-dir>.
+// BASE=HEAD~1, one findings file per reviewer, then: node .github/claude-agents/bin/bench-score.js <run-dir>.
 const fs = require("node:fs");
 const path = require("node:path");
 const { execFileSync } = require("node:child_process");
