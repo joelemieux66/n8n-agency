@@ -1,0 +1,4 @@
+{
+  "_about": "Planted bugs for scoring the review agents. Each case is cases/<id>.patch, applied to the code as it is now; `agents` are the reviewers expected to find it. Add real bugs as they are found (see README.md).",
+  "cases": []
+}

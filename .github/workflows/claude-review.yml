@@ -1,0 +1,125 @@
+name: Claude review agents
+
+# The reviewers in .github/claude-agents run in parallel, each posting tagged inline comments
+# ("[bugs][high] ...") and one summary comment. A reviewer runs only if the PR touches its files.
+# To keep model usage down they run once per PR, not on every push: when it is opened (or
+# reopened) ready for review, or when a draft is marked ready. To review again after more
+# pushes, add the "claude-review" label; it is taken off when the review ends, so it can be
+# added again. Needs the ANTHROPIC_API_KEY repository secret.
+
+on:
+  pull_request:
+    types: [opened, ready_for_review, reopened, labeled]
+
+# Runs queue instead of cancelling: adding any other label starts a run that skips at once,
+# and must not cancel a review in progress.
+concurrency:
+  group: claude-review-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  # Which reviewers this PR needs, from the files it changes and what it says it fixes.
+  plan:
+    if: >-
+      github.event.pull_request.draft == false &&
+      (github.event.action != 'labeled' || github.event.label.name == 'claude-review')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+    outputs:
+      agents: ${{ steps.pick.outputs.agents }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      # The reviewer tooling and prompts come from the base branch, never from the PR: otherwise a PR
+      # could change what runs in this job, with its token. A change to them takes effect once merged.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted
+          fetch-depth: 1
+          persist-credentials: false
+      - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
+        run: |
+          gh pr diff "$PR" --repo "$REPO" --name-only > "$RUNNER_TEMP/changed.txt"
+          PR_BODY="$(gh pr view "$PR" --repo "$REPO" --json title,body,commits --jq '.title + "\n" + .body + "\n" + ([.commits[].messageHeadline] | join("\n"))')"
+          export PR_BODY
+          if [ -f .trusted/.github/claude-agents/bin/agents.js ]; then
+            agents="$(node .trusted/.github/claude-agents/bin/agents.js matrix pr "$RUNNER_TEMP/changed.txt")"
+          else
+            agents='[]'; echo "The base branch has no reviewer tooling yet: no reviewers run." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "agents=$agents" >> "$GITHUB_OUTPUT"
+          echo "Reviewers for this PR: $agents" >> "$GITHUB_STEP_SUMMARY"
+
+  review:
+    needs: plan
+    if: needs.plan.outputs.agents != '[]' && needs.plan.outputs.agents != ''
+    name: ${{ matrix.agent.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      pull-requests: write
+      id-token: write
+    strategy:
+      fail-fast: false
+      matrix:
+        agent: ${{ fromJSON(needs.plan.outputs.agents) }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      # The reviewer tooling and prompts come from the base branch, never from the PR: otherwise a PR
+      # could change what runs in this job, with its token. A change to them takes effect once merged.
+      - uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: .trusted
+          fetch-depth: 1
+          persist-credentials: false
+
+      - id: brief
+        env:
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          AGENT: ${{ matrix.agent.name }}
+        run: |
+          { echo "prompt<<__PROMPT__"; node .trusted/.github/claude-agents/bin/agents.js prompt "$AGENT" pr; echo; echo "__PROMPT__"; } >> "$GITHUB_OUTPUT"
+          { echo "args<<__ARGS__"; node .trusted/.github/claude-agents/bin/agents.js args "$AGENT" pr; echo; echo "__ARGS__"; } >> "$GITHUB_OUTPUT"
+          # Keep the cost script, then take the base copy away so the reviewer reads only the PR's code.
+          cp .trusted/.github/claude-agents/bin/run-cost.js "$RUNNER_TEMP/run-cost.js" && rm -rf .trusted
+
+      - id: claude
+        uses: anthropics/claude-code-action@v1
+        with:
+          anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
+          prompt: ${{ steps.brief.outputs.prompt }}
+          claude_args: ${{ steps.brief.outputs.args }}
+
+      # What the run cost, so the cost per PR is measured rather than guessed.
+      - if: always()
+        env:
+          RUN_FILE: ${{ steps.claude.outputs.execution_file }}
+          AGENT: ${{ matrix.agent.name }}
+        run: node "$RUNNER_TEMP/run-cost.js" "$AGENT" "$RUN_FILE" >> "$GITHUB_STEP_SUMMARY"
+
+  # Take the label off once the reviewers finish, so adding it again starts another review.
+  unlabel:
+    needs: [plan, review]
+    if: always() && github.event.action == 'labeled' && github.event.label.name == 'claude-review'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: write
+    steps:
+      - run: gh pr edit "$PR" --repo "$REPO" --remove-label claude-review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}

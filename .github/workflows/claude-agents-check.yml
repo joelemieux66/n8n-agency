@@ -1,0 +1,28 @@
+name: Claude agents check
+
+# Free and quick: the review kit in .github/claude-agents parses, and every planted bug in its
+# benchmark still applies to the code. Runs whenever the kit or the code under it changes.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: claude-agents-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  claude-agents-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node .github/claude-agents/bin/check.js
