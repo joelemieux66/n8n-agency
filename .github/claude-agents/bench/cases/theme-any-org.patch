@@ -1,0 +1,22 @@
+diff --git a/backend/modules/themes/router.py b/backend/modules/themes/router.py
+index 5c6f8e20..77c632e7 100644
+--- a/backend/modules/themes/router.py
++++ b/backend/modules/themes/router.py
+@@ -10,7 +10,7 @@ from pathlib import Path
+ from fastapi import APIRouter, Depends, HTTPException
+ 
+ from backend.config import RETIRED_THEME_IDS, THEME_IDS, load_config, resolve_theme_id, save_config
+-from backend.roles import require_install_org
++from backend.roles import require_role
+ 
+ router = APIRouter(prefix="/api/themes", tags=["themes"])
+ 
+@@ -53,7 +53,7 @@ async def get_theme(theme_id: str):
+     return theme
+ 
+ 
+-@router.post("/active/{theme_id}", dependencies=[Depends(require_install_org("operator"))])
++@router.post("/active/{theme_id}", dependencies=[Depends(require_role("operator"))])
+ async def set_active_theme(theme_id: str):
+     """Set the active theme, the default for every org. Only the four built-in ids are accepted; only the install's
+     own org sets it in local and cloud mode."""

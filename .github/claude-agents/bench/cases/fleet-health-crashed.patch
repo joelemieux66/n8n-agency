@@ -1,0 +1,13 @@
+diff --git a/backend/modules/n8n_proxy/client.py b/backend/modules/n8n_proxy/client.py
+index d1c309c1..17cfaf7a 100644
+--- a/backend/modules/n8n_proxy/client.py
++++ b/backend/modules/n8n_proxy/client.py
+@@ -490,7 +490,7 @@ async def _instance_health(inst: dict, exec_limit: int = 50) -> tuple[dict[str,
+ # Fleet health follows n8n's cursor at most this many pages of 250 per list.
+ _HEALTH_MAX_PAGES = 20
+ # Execution statuses that count as a failed run.
+-_FAILED_STATUSES = ("error", "crashed")
++_FAILED_STATUSES = ("error",)
+ 
+ 
+ async def _health_pages(client, url: str, headers: dict, limit: int) -> tuple[int, list[dict]]:

@@ -72,6 +72,7 @@ Entry point for every n8n Agency doc. The pages below were checked against the c
 | Doc | Audience | Purpose |
 |---|---|---|
 | [`contributing.md`](contributing.md) | Contributor | Layout, dev setup, tests against `agd-test-pg`, lint, conventions, adding a module |
+| [`review-process.md`](review-process.md) | Contributor | From branch to `main`: the PR, the private change review, the merge gate, squash merge |
 | [`../modules/README.md`](../modules/README.md) | Module author | Bundled and community module contract, the contract version |
 | [`../ROADMAP.md`](../ROADMAP.md) | Contributor, evaluator | What shipped, what is next |
 | [`../CHANGELOG.md`](../CHANGELOG.md) | Anyone | Change history, Keep a Changelog |
