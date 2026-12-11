@@ -19,8 +19,10 @@ bin/agents.js         matrix diff <changed.txt> | matrix scan    which reviewers
                       brief <name> <mode> <run-dir> <template>   the prompt plus the template's rules and findings format
 bin/review-record.js  import <findings.json> <base> [--carry <c>] | set | regrade | show: the record of a change
                       review, kept in the clone's git folder
-bin/merge-gate.js     <pr> [--skip-review "<why>"]   checks green, required checks passed, a review recorded
-                      for the head commit with every reviewer the change needs, no open high finding
+bin/merge-gate.js     <pr> [--skip-review "<why>"] [--gate-change "<why>"]   checks green, required checks passed, a
+                      review recorded for the head commit with every reviewer the change needs, no open high finding.
+                      When the PR changes this folder, the required checks and reviewers come from the PR's base; a PR
+                      that changes the gate's own scripts needs --gate-change, or run the gate from main
 bin/bench.js          plant <dir> | offsets | refresh: the planted copy for scoring blind; keep the patches exact
 bin/bench-score.js    <run-dir>: recall per reviewer on the planted bugs, from check_findings.py's findings.json
 bench/                cases.json + cases/<id>.patch: real bugs to plant (see bench/README.md)
