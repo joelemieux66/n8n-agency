@@ -1353,14 +1353,14 @@ async def export_workflow(workflow_id: str) -> dict[str, Any]:
 
 
 async def export_all_workflows(active_only: bool = False) -> list[dict]:
-    """Export all workflows as full JSON definitions."""
-    params: dict = {"limit": 250}
-    if active_only:
-        params["active"] = "true"
+    """Export every workflow of the active instance as full JSON, following n8n's cursor past 250.
 
-    result = await _get("/api/v1/workflows", params)
-    workflows = result.get("data", []) if isinstance(result, dict) else []
-    return workflows
+    Raises on an HTTP or network error: a backup that silently came back empty or cut short reads as a good one.
+    """
+    inst = get_active_instance()
+    if not inst:
+        return []
+    return await export_all_workflows_for(inst, active_only)
 
 
 async def export_all_workflows_for(inst: dict, active_only: bool = False) -> list[dict]:

@@ -9,6 +9,7 @@ from datetime import datetime, timezone
 from typing import Optional
 from urllib.parse import urlsplit, urlunsplit
 
+import httpx
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from pydantic import BaseModel
@@ -812,8 +813,18 @@ async def export_workflow(workflow_id: str):
 async def export_all(active_only: bool = False):
     """Export all workflows as a JSON array."""
     _check_configured()
-    workflows = await client.export_all_workflows(active_only)
+    workflows = await _export_all_or_502(active_only)
     return {"workflows": workflows, "count": len(workflows)}
+
+
+async def _export_all_or_502(active_only: bool) -> list[dict]:
+    """Every workflow of the active instance, or a 502 that says n8n did not answer (never a partial list)."""
+    try:
+        return await client.export_all_workflows(active_only)
+    except httpx.HTTPStatusError as exc:
+        raise HTTPException(status_code=502, detail=f"n8n refused the export (HTTP {exc.response.status_code})")
+    except httpx.HTTPError as exc:
+        raise HTTPException(status_code=502, detail=f"n8n did not answer the export: {type(exc).__name__}")
 
 
 def backup_name_part(name: str) -> str:
@@ -825,7 +836,7 @@ def backup_name_part(name: str) -> str:
 async def backup(active_only: bool = False):
     """Download a full backup as a JSON file with metadata."""
     _check_configured()
-    workflows = await client.export_all_workflows(active_only)
+    workflows = await _export_all_or_502(active_only)
     active_inst = get_active_instance()
 
     backup_data = {

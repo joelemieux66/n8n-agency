@@ -165,6 +165,14 @@ async def _last_bucket_end(instance_id: str) -> Optional[int]:
     return int(rows[0]["e"]) if rows and rows[0]["e"] is not None else None
 
 
+async def _first_bucket_start(instance_id: str) -> Optional[int]:
+    db = await get_db()
+    rows = await db.fetch(
+        "SELECT MIN(bucket_start) AS s FROM consumption_buckets WHERE instance_id = ?", (instance_id,)
+    )
+    return int(rows[0]["s"]) if rows and rows[0]["s"] is not None else None
+
+
 async def list_buckets(instance_ids: Optional[list[str]], since: int) -> list[dict]:
     if instance_ids is not None and not instance_ids:
         return []
@@ -305,23 +313,50 @@ def _anchor(allowance: Optional[dict], now: int) -> int:
     return int(allowance["period_start"])
 
 
-async def _allowance_for_instance(inst: dict) -> Optional[dict]:
-    """The narrowest configured allowance covering this instance: instance, then workspace, then fleet."""
+async def _allowances_for_instance(inst: dict) -> list[dict]:
+    """Every configured allowance covering this instance: its own, its workspace's and the fleet's."""
+    out = []
     a = await get_allowance("instance", inst["id"])
     if a:
-        return a
+        out.append(a)
     ws = inst.get("workspace_id") or inst.get("workspace") or ""
     if ws:
         a = await get_allowance("workspace", ws)
         if a:
-            return a
-    return await get_allowance("fleet", "all")
+            out.append(a)
+    a = await get_allowance("fleet", "all")
+    if a:
+        out.append(a)
+    return out
+
+
+def _anchors(allowances: list[dict], now: int) -> list[int]:
+    """The start of every meter that counts this instance, earliest first (the default window when none)."""
+    return sorted({_anchor(a, now) for a in allowances}) or [_anchor(None, now)]
+
+
+async def _backfill(inst: dict, upper: int, anchors: list[int]) -> None:
+    """Delta buckets from `upper` back to the earliest anchor, split at every anchor so each meter's start falls
+    on a bucket edge and a later-starting scope sums whole buckets."""
+    floor = anchors[0]
+    end = upper
+    for _ in range(BACKFILL_MAX_BUCKETS):
+        if end <= floor:
+            break
+        start = max([floor, end - BACKFILL_STEP_DAYS * DAY, *[a for a in anchors if a < end]])
+        delta, _ = await _summary(inst, start, end)
+        if delta["kind"] != "success":
+            break
+        await _upsert_bucket(inst["id"], start, end, delta["successful"], delta["total"], delta["failed"])
+        end = start
 
 
 async def refresh_instance(inst: dict) -> dict:
     now = _now()
-    allowance = await _allowance_for_instance(inst)
-    anchor = _anchor(allowance, now)
+    # One snapshot per instance, counted from the earliest meter start that covers it; a scope that starts later
+    # takes its share from the delta buckets (see `_scoped_snapshots`).
+    anchors = _anchors(await _allowances_for_instance(inst), now)
+    anchor = anchors[0]
     outcome, path = await _summary(inst, anchor, now)
     if outcome["kind"] == "success":
         status = "history_capped" if outcome.get("capped") else "reporting"
@@ -338,22 +373,16 @@ async def refresh_instance(inst: dict) -> dict:
         await _store_snapshot(inst["id"], outcome["kind"], None, None, None, None, None,
                               outcome.get("message", ""), path)
         return {"instance_id": inst["id"], "status": outcome["kind"], "path": path}
-    # Trend: append one delta bucket since the last one, or backfill on first sight.
+    # Trend: backfill on first sight, and back to an earlier meter start added since; then append one delta
+    # bucket since the last one.
     last_end = await _last_bucket_end(inst["id"])
     if last_end is None:
-        start = now
-        for _ in range(BACKFILL_MAX_BUCKETS):
-            end = start
-            start = max(anchor, end - BACKFILL_STEP_DAYS * DAY)
-            if end <= anchor:
-                break
-            delta, _ = await _summary(inst, start, end)
-            if delta["kind"] != "success":
-                break
-            await _upsert_bucket(inst["id"], start, end, delta["successful"], delta["total"], delta["failed"])
-            if start <= anchor:
-                break
-    elif now - last_end >= 60:
+        await _backfill(inst, now, anchors)
+    else:
+        first_start = await _first_bucket_start(inst["id"])
+        if first_start is not None and first_start > anchor:
+            await _backfill(inst, first_start, anchors)
+    if last_end is not None and now - last_end >= 60:
         delta, _ = await _summary(inst, last_end, now)
         if delta["kind"] == "success":
             await _upsert_bucket(inst["id"], last_end, now, delta["successful"], delta["total"], delta["failed"])
@@ -453,12 +482,52 @@ def _scope_instances(scope_type: str, scope_id: str, visible: Optional[list[str]
     return [i for i in ids if i in visible]
 
 
+def _bucket_sum(buckets: list[dict], start: int, end: int) -> dict:
+    """Counts in [start, end] from one instance's delta buckets; a bucket that straddles an edge counts pro rata."""
+    out = {"successful": 0.0, "total": 0.0, "failed": 0.0}
+    for b in buckets:
+        b0, b1 = int(b["bucket_start"]), int(b["bucket_end"])
+        lo, hi = max(b0, start), min(b1, end)
+        if hi <= lo or b1 <= b0:
+            continue
+        share = (hi - lo) / (b1 - b0)
+        for f in out:
+            out[f] += int(b[f] or 0) * share
+    return {f: int(round(v)) for f, v in out.items()}
+
+
+def _scoped_snapshots(snapshots: list[dict], buckets: list[dict], scope_anchor: int) -> list[dict]:
+    """Each instance's counts from the scope's own start.
+
+    A snapshot counts from the earliest meter start covering its instance. When the scope starts later, its share
+    is the instance's delta buckets from the scope start; when the buckets do not reach back that far the
+    snapshot stands and is marked `partial`.
+    """
+    by_instance: dict[str, list[dict]] = {}
+    for b in buckets:
+        by_instance.setdefault(b["instance_id"], []).append(b)
+    out = []
+    for snap in snapshots:
+        s = dict(snap)
+        start = s.get("window_start")
+        if (s["reporting_status"] in ("reporting", "stale", "history_capped") and start is not None
+                and int(start) != scope_anchor):
+            own = by_instance.get(s["instance_id"], [])
+            if own and min(int(b["bucket_start"]) for b in own) <= scope_anchor:
+                s.update(_bucket_sum(own, scope_anchor, int(s.get("window_end") or _now())))
+                s["window_start"] = scope_anchor
+            else:
+                s["partial"] = True
+        out.append(s)
+    return out
+
+
 async def summary(scope_type: str, scope_id: str, visible: Optional[list[str]]) -> dict:
     ids = _scope_instances(scope_type, scope_id, visible)
     allowance = await get_allowance(scope_type, scope_id)
-    snapshots = await list_snapshots(ids)
     now = _now()
     buckets = await list_buckets(ids, now - 400 * DAY)
+    snapshots = _scoped_snapshots(await list_snapshots(ids), buckets, _anchor(allowance, now))
     for s in snapshots:
         inst = get_instance_by_id(s["instance_id"]) or {}
         s["instance_name"] = inst.get("name") or s["instance_id"]

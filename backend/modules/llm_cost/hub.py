@@ -13,6 +13,7 @@ import re
 import time
 from typing import Any, Optional
 
+from backend.jobs import AdvisoryLock
 from backend.modules.llm_cost import alerts, store
 from backend.modules.llm_cost.models import (
     HEALTH_DISABLED,
@@ -89,7 +90,7 @@ class Hub:
     def __init__(self, http: Optional[Http] = None) -> None:
         self.http = http or Http()
         self.leader = False
-        self._lock_conn = None
+        self._lock = AdvisoryLock("llm-cost scheduler", LOCK_KEY)
         self._task: Optional[asyncio.Task] = None
         self._wake = asyncio.Event()
         self._stopping = False
@@ -350,34 +351,11 @@ class Hub:
         return n
 
     async def _try_lead(self) -> bool:
-        from backend.database import get_db
-
-        try:
-            db = await get_db()
-            conn = await db.pool.acquire()
-            ok = await conn.fetchval("SELECT pg_try_advisory_lock($1)", LOCK_KEY)
-            if ok:
-                self._lock_conn = conn
-                self.leader = True
-                logger.info("llm-cost scheduler acquired the poll lock")
-            else:
-                await db.pool.release(conn)
-        except Exception:
-            logger.exception("llm-cost lock attempt failed")
+        self.leader = await self._lock.try_acquire()
         return self.leader
 
     async def _release_lock(self) -> None:
-        if self._lock_conn is None:
-            return
-        from backend.database import get_db
-
-        try:
-            await self._lock_conn.execute("SELECT pg_advisory_unlock($1)", LOCK_KEY)
-            db = await get_db()
-            await db.pool.release(self._lock_conn)
-        except Exception:
-            logger.debug("llm-cost lock release failed", exc_info=True)
-        self._lock_conn = None
+        await self._lock.release()
         self.leader = False
 
     async def _reload(self) -> None:
@@ -510,6 +488,8 @@ class Hub:
     async def run(self) -> None:
         while not self._stopping:
             try:
+                if self.leader and not await self._lock.alive():
+                    self.leader = False
                 if not self.leader:
                     if not await self._try_lead():
                         try:

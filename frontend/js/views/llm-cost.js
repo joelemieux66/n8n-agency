@@ -286,7 +286,7 @@ async function renderSpend(el) {
         <div class="s">${esc(sub || s.health.toUpperCase())}${est(t && t.estimated)}${s.health === 'stale' ? ' <span class="lc-tag stale">STALE</span>' : ''}</div></div>`;
     }).join('') || '<div class="lc-empty">No sources configured.</div>'}</div>
     <div class="card" style="margin-top:12px">
-      <div class="card-header"><div class="card-title">Last 30 days</div><div class="lc-sub">${money(total)} sampled · last reading per day of each source's daily spend</div></div>
+      <div class="card-header"><div class="card-title">Last 30 days</div><div class="lc-sub">${money(total)} sampled · last reading per UTC day of each source's daily spend (providers reset at UTC midnight)</div></div>
       ${daily.series && daily.series.length ? barChart(daily.series, daily.endDay) : '<div class="lc-empty">Collecting. History builds as sources are polled.</div>'}
     </div>
     <div id="lc-drill"></div>`;

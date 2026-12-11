@@ -338,11 +338,15 @@ async def heat_candidates() -> list[dict]:
     return [{"sourceId": r["source_id"], "scope": r["scope"], "label": r["label"]} for r in rows]
 
 
-async def daily_spend(source_ids: Sequence[str], window: str = "today", days: int = 30,
-                      tz_offset_sec: int = 0) -> list[dict]:
-    """Last value seen per day per source: the right read for a cumulative window."""
+async def daily_spend(source_ids: Sequence[str], window: str = "today", days: int = 30) -> list[dict]:
+    """Last value seen per UTC day per source: the right read for a cumulative window.
+
+    A spend window is the provider's running total and resets at the provider's UTC midnight, so the day is the
+    UTC day. Shifting it to the reader's time zone would keep the first hours of the next UTC day as a day's total.
+    """
     if not source_ids:
         return []
+    tz_offset_sec = 0
     since = _now() - int(days) * 86400
     marks = ",".join("?" for _ in source_ids)
     db = await get_db()

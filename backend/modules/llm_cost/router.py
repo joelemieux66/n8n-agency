@@ -371,10 +371,12 @@ async def heatmap(source_id: str = "", scope: str = "", label: str = "", days: i
 
 @router.get("/spend/daily", dependencies=_INSTALL_READ)
 async def spend_daily(days: int = 30, window: str = "today", tz_offset_min: int = 0):
+    """Billed spend per UTC day: providers reset their running totals at UTC midnight, so the reader's offset
+    (still accepted) does not move the day boundary."""
     sources = await store.list_sources()
     ids = [s["id"] for s in sources]
-    tz = _tz(tz_offset_min)
-    rows = await store.daily_spend(ids, window, max(1, min(400, days)), tz)
+    tz = 0
+    rows = await store.daily_spend(ids, window, max(1, min(400, days)))
     totals: dict[str, dict] = {}
     for r in rows:
         t = totals.setdefault(r["day"], {"day": r["day"], "amount": 0.0, "estimated": False})
@@ -409,9 +411,11 @@ async def get_attributed(days: int = 30, tz_offset_min: int = 0, workspace: str 
     # Billed spend for instances a source is tied to; independent of `days` (the provider's own windows).
     out["billedByInstance"] = attributed.billed_by_instance(sources, snaps, get_instances(), ids, otel["rows"])
     if workspace == "all":
-        history = await store.daily_spend([s["id"] for s in sources], "today", days, tz)
-        billed = attributed.billed_by_provider_day(sources, snaps, history, days, tz)
-        out["reconciliation"] = attributed.reconcile(billed, otel["rows"] + lg["rows"])
+        # Billed days are the providers' UTC days, so the attributed side is counted in UTC days too.
+        history = await store.daily_spend([s["id"] for s in sources], "today", days)
+        billed = attributed.billed_by_provider_day(sources, snaps, history, days)
+        otel_utc = otel if tz == 0 else await attributed.otel_rows(days, ids, 0)
+        out["reconciliation"] = attributed.reconcile(billed, otel_utc["rows"] + lg["rows"])
         out["reconciliationNote"] = "Provider per model is inferred from the model id (vendor/model = OpenRouter)."
     else:
         out["reconciliation"] = []

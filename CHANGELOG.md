@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+### Fixed, 2026-12-11
+- **Leader loops no longer hold pool connections.** Each of the seven leader-elected loops (reliability, consumption, alerts, queues, LLM pull, template drift, the LLM Cost poller) kept one of the pool's 10 connections for its advisory lock, and a failed lock attempt leaked one. The lock now lives on a connection of its own (`jobs.AdvisoryLock`), a failed attempt closes it, and a lock whose connection died drops leadership instead of ticking on beside a new leader.
+- **Export all and Download backup read every workflow.** They followed one page (250) and turned an n8n error into an empty backup that looked successful. They now follow n8n's cursor, and a refused or unreachable n8n is a 502.
+- **Daily LLM spend is grouped by UTC day.** Providers reset their daily totals at UTC midnight; grouping by the reader's day kept the next UTC day's first hours as a day's total. Reconciliation counts attributed spend in UTC days too.
+- **The consumption meter counts each scope from its own start.** A workspace or fleet meter added per-instance counts taken from each instance's own allowance start. An instance is now counted from the earliest start covering it, its history buckets split at every allowance start, and a later-starting scope takes its share from those buckets.
+- Tests: `tests/test_scan_bug_fixes.py`.
+
 ### Security, 2026-12-11
 - **Data that carries no org is reachable only from the install's own organization.** LLM Cost sources, snapshots, devices, settings and price overrides, and alert destinations, subscriptions and the catch-all, were guarded by a workspace role only, so in cloud mode the owner of any other org could read or change them, or subscribe a webhook to every org's alerts. They now use `require_install_org` (`backend/roles.py`): in local and cloud mode the caller must be a member of the install's org (or send the admin bearer); edge mode, which has one org, keeps the plain role. Attributed spend, model lifecycle reads and the price table stay open to every org.
 - **Alerts:** deleting a workflow owner checks that the owner's instance is in the caller's workspace.
