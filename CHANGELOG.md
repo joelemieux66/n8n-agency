@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Security, 2026-12-11
+- **Data that carries no org is reachable only from the install's own organization.** LLM Cost sources, snapshots, devices, settings and price overrides, and alert destinations, subscriptions and the catch-all, were guarded by a workspace role only, so in cloud mode the owner of any other org could read or change them, or subscribe a webhook to every org's alerts. They now use `require_install_org` (`backend/roles.py`): in local and cloud mode the caller must be a member of the install's org (or send the admin bearer); edge mode, which has one org, keeps the plain role. Attributed spend, model lifecycle reads and the price table stay open to every org.
+- **Alerts:** deleting a workflow owner checks that the owner's instance is in the caller's workspace.
+- **Observe:** spans sent with a per-org ingest token are attributed only to that org's instances (name stamp, learned pin and the hash probe), and re-attribution of an `unknown-<hash>` bucket touches only that org's spans. The install-wide `AGD_OTEL_TOKEN` still matches the whole fleet.
+- Tests: `tests/test_tenancy_install_data.py`.
+
 ### Changed, 2026-12-10
 - **Template copies go only to picked projects.** Ticking an instance in the rollout wizard, or a group holding a whole instance, now deploys to all of that instance's team projects and never to its personal project; the wizard and the group editor say so. The personal project (the API key owner's) is an entry of its own under **Projects**, there even on instances that cannot list team projects, and gets a copy only when picked (`project_id: "personal"` in the API). An instance that yields no team project is a note in preflight, not a stop. Groups made earlier that hold a whole instance now mean its team projects. Guide `docs/templates.md` (Projects).
 

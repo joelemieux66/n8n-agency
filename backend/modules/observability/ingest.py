@@ -115,10 +115,20 @@ def _pick(attrs: dict, *keys: str) -> str:
     return ""
 
 
-def _name_to_id() -> dict[str, str]:
-    """Lowercased instance name -> id, for matching the deterministic stamp."""
+def _instances_for(org_id: str = "") -> list[dict]:
+    """The instances a batch may be attributed to: one org's for a per-org token, else every instance."""
+    if not org_id:
+        return get_instances()
+    from backend.config import org_of_instance
+
+    return [inst for inst in get_instances() if org_of_instance(inst) == org_id]
+
+
+def _name_to_id(org_id: str = "") -> dict[str, str]:
+    """Lowercased instance name -> id, for matching the deterministic stamp. Names are free text and repeat
+    across orgs, so a per-org token matches only its own org's names."""
     out: dict[str, str] = {}
-    for inst in get_instances():
+    for inst in _instances_for(org_id):
         name = (inst.get("name") or "").strip().lower()
         if name:
             out[name] = inst["id"]
@@ -178,12 +188,21 @@ def parse_request(
     return rows
 
 
-async def ingest_trace_request(req, org_id: str = "") -> int:
-    """Persist a decoded OTLP trace request, prune, and broadcast. Returns inserted span count."""
+async def ingest_trace_request(req, org_id: str = "", org_scoped: bool = False) -> int:
+    """Persist a decoded OTLP trace request, prune, and broadcast. Returns inserted span count.
+
+    ``org_scoped``: the batch came with a per-org token, so it is attributed only to that org's instances
+    (stamp, learned pin and hash probe alike); anything else stays in its ``unknown-<hash>`` bucket. The
+    install token, which AGD-provisioned bundles of every org export with, still matches the whole fleet.
+    """
     from . import instance_map
 
+    scope_org = org_id if org_scoped else ""
     pins = await instance_map.load_pins()
-    name_to_id = _name_to_id()
+    name_to_id = _name_to_id(scope_org)
+    if scope_org:
+        allowed = {inst["id"] for inst in _instances_for(scope_org)}
+        pins = {h: i for h, i in pins.items() if i in allowed}
     rows = parse_request(req, pins, name_to_id, org_id)
     if not rows:
         return 0
@@ -229,7 +248,7 @@ async def ingest_trace_request(req, org_id: str = "") -> int:
             if rhash and rhash not in unknowns:
                 unknowns[rhash] = (r["execution_id"], r.get("workflow_id", ""))
     if unknowns:
-        asyncio.create_task(instance_map.learn_unknowns(unknowns))
+        asyncio.create_task(instance_map.learn_unknowns(unknowns, scope_org))
     try:
         # One event per instance, so each reaches only the sessions that may see that instance.
         by_instance: dict[str, list[dict]] = {}

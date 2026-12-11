@@ -20,7 +20,7 @@ from backend.modules.llm_cost.hub import hub, slugify
 from backend.modules.llm_cost.models import HEALTH_OK
 from backend.modules.llm_cost.providers import TYPES, available_types, demo_enabled
 from backend.modules.llm_cost.providers.base import ProviderError, resolve_secret
-from backend.roles import authorize_secret_references
+from backend.roles import authorize_secret_references, require_install_org
 from backend.workspaces import current_workspace, scope_filter
 
 logger = logging.getLogger(__name__)
@@ -28,6 +28,11 @@ router = APIRouter(prefix="/api/llm-cost", tags=["llm-cost"])
 
 _READ = [Depends(require_trusted_request), Depends(require_role("viewer"))]
 _WRITE = [Depends(require_trusted_request), Depends(require_role("operator"))]
+# Sources, snapshots, devices, settings and overrides carry no org: one dataset for the install, so only the
+# install's own organization reads or changes them. _READ / _WRITE stay on the reads scoped to the caller's
+# instances (attributed spend, model lifecycle) and on the public price table.
+_INSTALL_READ = [Depends(require_trusted_request), Depends(require_install_org("viewer"))]
+_INSTALL_WRITE = [Depends(require_trusted_request), Depends(require_install_org("operator"))]
 
 INSTALL_DIR = Path(__file__).resolve().parents[3] / "install"
 FORWARDER_FILES = {
@@ -212,12 +217,12 @@ class LifecycleOverride(BaseModel):
 # ── state ──────────────────────────────────────────────────────────────────
 
 
-@router.get("/state", dependencies=_READ)
+@router.get("/state", dependencies=_INSTALL_READ)
 async def get_state():
     return await hub.state()
 
 
-@router.get("/card", dependencies=_READ)
+@router.get("/card", dependencies=_INSTALL_READ)
 async def get_card():
     """Compact spend + worst quota for a dashboard card."""
     state = await hub.state()
@@ -228,7 +233,7 @@ async def get_card():
             "healthy": ov["healthyCount"], "burnPerHour": ov["burnPerHour"], "currency": ov["currency"]}
 
 
-@router.get("/alerts", dependencies=_READ)
+@router.get("/alerts", dependencies=_INSTALL_READ)
 async def get_alerts():
     settings = await store.get_settings()
     from backend.modules.llm_cost import alerts as alert_rules
@@ -236,7 +241,7 @@ async def get_alerts():
     return {"alerts": alert_rules.evaluate(await hub.current_snapshots(settings), settings)}
 
 
-@router.get("/events", dependencies=_READ)
+@router.get("/events", dependencies=_INSTALL_READ)
 async def get_events(limit: int = 50):
     return {"events": await store.recent_events(max(1, min(500, limit)))}
 
@@ -249,13 +254,13 @@ async def get_types():
     return {"types": available_types()}
 
 
-@router.get("/sources", dependencies=_READ)
+@router.get("/sources", dependencies=_INSTALL_READ)
 async def get_sources():
     sources = await store.list_sources()
     return {"sources": [_public_source(s) for s in sources], "store": await store.stats(), "leader": hub.leader}
 
 
-@router.post("/sources", dependencies=_WRITE)
+@router.post("/sources", dependencies=_INSTALL_WRITE)
 async def create_source(body: SourceCreate, request: Request):
     if body.type not in TYPES or (TYPES[body.type].DEV_ONLY and not demo_enabled()):
         raise HTTPException(status_code=400, detail=f"Unknown source type '{body.type}'")
@@ -273,7 +278,7 @@ async def create_source(body: SourceCreate, request: Request):
     return _public_source(created)
 
 
-@router.put("/sources/{source_id}", dependencies=_WRITE)
+@router.put("/sources/{source_id}", dependencies=_INSTALL_WRITE)
 async def update_source(source_id: str, body: SourceUpdate, request: Request):
     current = await store.get_source(source_id)
     if current is None:
@@ -289,7 +294,7 @@ async def update_source(source_id: str, body: SourceUpdate, request: Request):
     return _public_source(updated)
 
 
-@router.delete("/sources/{source_id}", dependencies=_WRITE)
+@router.delete("/sources/{source_id}", dependencies=_INSTALL_WRITE)
 async def delete_source(source_id: str):
     if not await store.delete_source(source_id):
         raise HTTPException(status_code=404, detail="Source not found")
@@ -297,7 +302,7 @@ async def delete_source(source_id: str):
     return {"deleted": source_id}
 
 
-@router.post("/sources/{source_id}/test", dependencies=_WRITE)
+@router.post("/sources/{source_id}/test", dependencies=_INSTALL_WRITE)
 async def test_source(source_id: str):
     source = await store.get_source(source_id)
     if source is None:
@@ -307,7 +312,7 @@ async def test_source(source_id: str):
     return await hub.test_source(source)
 
 
-@router.get("/sources/{source_id}/detail", dependencies=_READ)
+@router.get("/sources/{source_id}/detail", dependencies=_INSTALL_READ)
 async def source_detail(source_id: str):
     source = await store.get_source(source_id)
     if source is None:
@@ -330,7 +335,7 @@ async def _request_refresh(source_id: Optional[str]) -> None:
     await store.set_flag("refresh", {"at": int(time.time()), "source": source_id})
 
 
-@router.post("/refresh", dependencies=_WRITE)
+@router.post("/refresh", dependencies=_INSTALL_WRITE)
 async def refresh(body: RefreshRequest):
     await _request_refresh(body.source_id)
     return {"requested": body.source_id or "*", "leader": hub.leader}
@@ -339,7 +344,7 @@ async def refresh(body: RefreshRequest):
 # ── history ────────────────────────────────────────────────────────────────
 
 
-@router.get("/history", dependencies=_READ)
+@router.get("/history", dependencies=_INSTALL_READ)
 async def history(source_id: str, scope: str = "", label: str = "", window: str = "", days: int = 7):
     if not scope and not window:
         raise HTTPException(status_code=400, detail="scope or window is required")
@@ -352,7 +357,7 @@ async def history(source_id: str, scope: str = "", label: str = "", window: str 
     return out
 
 
-@router.get("/heatmap", dependencies=_READ)
+@router.get("/heatmap", dependencies=_INSTALL_READ)
 async def heatmap(source_id: str = "", scope: str = "", label: str = "", days: int = 140, tz_offset_min: int = 0):
     candidates = await store.heat_candidates()
     if not source_id and candidates:
@@ -364,7 +369,7 @@ async def heatmap(source_id: str = "", scope: str = "", label: str = "", days: i
             "candidates": candidates}
 
 
-@router.get("/spend/daily", dependencies=_READ)
+@router.get("/spend/daily", dependencies=_INSTALL_READ)
 async def spend_daily(days: int = 30, window: str = "today", tz_offset_min: int = 0):
     sources = await store.list_sources()
     ids = [s["id"] for s in sources]
@@ -417,12 +422,12 @@ async def get_attributed(days: int = 30, tz_offset_min: int = 0, workspace: str 
 # ── devices + push ingest ──────────────────────────────────────────────────
 
 
-@router.get("/devices", dependencies=_READ)
+@router.get("/devices", dependencies=_INSTALL_READ)
 async def get_devices():
     return {"devices": await store.list_devices()}
 
 
-@router.post("/devices", dependencies=_WRITE)
+@router.post("/devices", dependencies=_INSTALL_WRITE)
 async def create_device(body: DeviceCreate, request: Request):
     source_id = slugify(body.source_id)
     source = await store.get_source(source_id)
@@ -436,7 +441,7 @@ async def create_device(body: DeviceCreate, request: Request):
             "note": "The token is shown once. Only its hash is stored."}
 
 
-@router.delete("/devices/{device_id}", dependencies=_WRITE)
+@router.delete("/devices/{device_id}", dependencies=_INSTALL_WRITE)
 async def revoke_device(device_id: str):
     if not await store.revoke_device(device_id):
         raise HTTPException(status_code=404, detail="Device not found or already revoked")
@@ -498,7 +503,7 @@ async def pricing_lookup(model: str):
     return {"model": model, "price": pricing.price_for(model)}
 
 
-@router.put("/pricing/overrides", dependencies=_WRITE)
+@router.put("/pricing/overrides", dependencies=_INSTALL_WRITE)
 async def pricing_set(body: OverrideRequest):
     from backend import pricing
 
@@ -507,7 +512,7 @@ async def pricing_set(body: OverrideRequest):
     return pricing.status()
 
 
-@router.delete("/pricing/overrides/{model:path}", dependencies=_WRITE)
+@router.delete("/pricing/overrides/{model:path}", dependencies=_INSTALL_WRITE)
 async def pricing_clear(model: str):
     from backend import pricing
 
@@ -517,7 +522,7 @@ async def pricing_clear(model: str):
     return pricing.status()
 
 
-@router.post("/pricing/refresh", dependencies=_WRITE)
+@router.post("/pricing/refresh", dependencies=_INSTALL_WRITE)
 async def pricing_refresh():
     from backend import pricing
 
@@ -557,7 +562,7 @@ async def lifecycle_untracked(workspace: str = Depends(current_workspace)):
     return {"untracked": v["untracked"]}
 
 
-@router.post("/lifecycle/refresh", dependencies=_WRITE)
+@router.post("/lifecycle/refresh", dependencies=_INSTALL_WRITE)
 async def lifecycle_refresh(body: LifecycleRefresh):
     await store.set_flag("lifecycle_refresh", {"at": int(time.time()), "catalog": body.catalog, "scan": body.scan})
     hub.request_lifecycle()
@@ -565,14 +570,14 @@ async def lifecycle_refresh(body: LifecycleRefresh):
     return {"requested": True, "leader": hub.leader}
 
 
-@router.get("/lifecycle/overrides", dependencies=_READ)
+@router.get("/lifecycle/overrides", dependencies=_INSTALL_READ)
 async def lifecycle_overrides():
     from backend.modules.llm_cost.lifecycle import store as lstore
 
     return {"overrides": list((await lstore.load_overrides()).values())}
 
 
-@router.put("/lifecycle/overrides", dependencies=_WRITE)
+@router.put("/lifecycle/overrides", dependencies=_INSTALL_WRITE)
 async def lifecycle_override_set(body: LifecycleOverride):
     from backend.modules.llm_cost.lifecycle import store as lstore
     from backend.modules.llm_cost.lifecycle.keys import lifecycle_key
@@ -589,7 +594,7 @@ async def lifecycle_override_set(body: LifecycleOverride):
     return saved
 
 
-@router.delete("/lifecycle/overrides/{model:path}", dependencies=_WRITE)
+@router.delete("/lifecycle/overrides/{model:path}", dependencies=_INSTALL_WRITE)
 async def lifecycle_override_clear(model: str):
     from backend.modules.llm_cost.lifecycle import store as lstore
     from backend.modules.llm_cost.lifecycle.keys import lifecycle_key
@@ -610,7 +615,7 @@ async def _request_lifecycle_sync() -> None:
 # ── settings ───────────────────────────────────────────────────────────────
 
 
-@router.get("/settings", dependencies=_READ)
+@router.get("/settings", dependencies=_INSTALL_READ)
 async def get_settings():
     s = await store.get_settings()
     mqtt = s["mqtt"]
@@ -618,7 +623,7 @@ async def get_settings():
     return s
 
 
-@router.put("/settings", dependencies=_WRITE)
+@router.put("/settings", dependencies=_INSTALL_WRITE)
 async def put_settings(body: SettingsRequest, request: Request):
     if body.quota_critical_pct < body.quota_warn_pct:
         raise HTTPException(status_code=400, detail="critical threshold must be at or above warn")
@@ -641,7 +646,7 @@ async def put_settings(body: SettingsRequest, request: Request):
     return saved
 
 
-@router.post("/mqtt/test", dependencies=_WRITE)
+@router.post("/mqtt/test", dependencies=_INSTALL_WRITE)
 async def mqtt_test():
     from backend.modules.llm_cost import mqtt
 

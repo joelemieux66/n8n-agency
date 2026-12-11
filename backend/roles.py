@@ -180,6 +180,34 @@ def require_install_role(minimum: str):
     return _dep
 
 
+def require_install_org(minimum: str):
+    """Data that carries no org (LLM Cost, alert routing): only the install's own organization reaches it.
+
+    Edge mode has a single organization, so the plain role decides there, open installs included. In local and
+    cloud mode the caller must be the admin bearer or a member of the install's org with `minimum`, so a tenant's
+    own org owner cannot read or change what every org shares.
+    """
+    if minimum not in ROLES:
+        raise ValueError(f"unknown role {minimum!r}")
+    plain = require_role(minimum)
+
+    async def _dep(request: Request) -> str:
+        from backend.auth import mode
+
+        if mode.effective() == "edge":
+            return await plain(request)
+        if not resolve_role(request):
+            raise HTTPException(status_code=401, detail="Authentication required")
+        role = install_role(request)
+        if not role:
+            raise HTTPException(status_code=403, detail="Requires a member of the install's organization")
+        if not has_role(role, minimum):
+            raise HTTPException(status_code=403, detail=f"Requires the {minimum} role")
+        return role
+
+    return _dep
+
+
 def has_role(role: str, minimum: str) -> bool:
     return _ORDER.get(role, 0) >= _ORDER.get(minimum, 0)
 

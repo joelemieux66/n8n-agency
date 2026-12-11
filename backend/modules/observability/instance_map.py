@@ -166,12 +166,18 @@ async def _probe_instance(inst: dict, execution_id: str, workflow_id: str) -> bo
     return True
 
 
-async def resolve_hash(resource_hash: str, execution_id: str, workflow_id: str) -> str:
+async def resolve_hash(resource_hash: str, execution_id: str, workflow_id: str, org_id: str = "") -> str:
     """Resolve a hash to an instance id by probing every configured instance in
-    parallel for the execution, or '' if none owns it. Does not pin."""
+    parallel for the execution, or '' if none owns it. Does not pin.
+
+    ``org_id``: probe only that org's instances (a batch sent with a per-org token)."""
     import asyncio
 
     instances = get_instances()
+    if org_id:
+        from backend.config import org_of_instance
+
+        instances = [i for i in instances if org_of_instance(i) == org_id]
     if not instances or not execution_id:
         return ""
     results = await asyncio.gather(
@@ -188,7 +194,7 @@ async def resolve_hash(resource_hash: str, execution_id: str, workflow_id: str) 
     return ""
 
 
-async def learn_unknowns(unknown_hashes: dict[str, tuple[str, str]]) -> int:
+async def learn_unknowns(unknown_hashes: dict[str, tuple[str, str]], org_id: str = "") -> int:
     """Resolve and pin a batch of unknown hashes, re-attributing their spans.
 
     ``unknown_hashes`` maps resource_hash -> (execution_id, workflow_id) sampled
@@ -198,11 +204,16 @@ async def learn_unknowns(unknown_hashes: dict[str, tuple[str, str]]) -> int:
     left as its ``unknown-<hash>`` bucket to retry on the next trace.
     """
     pins = await load_pins()
+    if org_id:
+        from backend.config import org_of_instance_id
+
+        # A pin to another org's instance does not count for this org: it is learned again from its own fleet.
+        pins = {h: i for h, i in pins.items() if org_of_instance_id(i) == org_id}
     newly = 0
     for rhash, (exec_id, wf_id) in unknown_hashes.items():
         if not rhash or rhash in pins:
             continue
-        inst_id = await resolve_hash(rhash, exec_id, wf_id)
+        inst_id = await resolve_hash(rhash, exec_id, wf_id, org_id)
         if not inst_id:
             continue
         await pin(rhash, inst_id, "learned")
@@ -210,16 +221,18 @@ async def learn_unknowns(unknown_hashes: dict[str, tuple[str, str]]) -> int:
         # Real executions about to be re-attributed: their ingest-time backfill-
         # precedence delete ran under unknown-<hash> and missed any backfill
         # trace stored under the real id, so re-run it here (BUG-022).
+        # A per-org batch re-attributes only that org's spans in the bucket.
+        org_sql, org_args = (" AND org_id = ?", (org_id,)) if org_id else ("", ())
         cur = await db.execute(
             "SELECT DISTINCT execution_id FROM otel_spans "
             "WHERE instance_id = ? AND execution_id != '' "
-            "AND (origin IS NULL OR origin != 'backfill')",
-            (f"{UNKNOWN_PREFIX}{rhash}",),
+            "AND (origin IS NULL OR origin != 'backfill')" + org_sql,
+            (f"{UNKNOWN_PREFIX}{rhash}", *org_args),
         )
         real_exec_ids = [r["execution_id"] for r in await cur.fetchall()]
         await db.execute(
-            "UPDATE otel_spans SET instance_id = ? WHERE instance_id = ?",
-            (inst_id, f"{UNKNOWN_PREFIX}{rhash}"),
+            "UPDATE otel_spans SET instance_id = ? WHERE instance_id = ?" + org_sql,
+            (inst_id, f"{UNKNOWN_PREFIX}{rhash}", *org_args),
         )
         await db.commit()
         for exec_id2 in real_exec_ids:

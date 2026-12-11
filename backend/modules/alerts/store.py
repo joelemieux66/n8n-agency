@@ -161,6 +161,12 @@ async def add_owner(instance_id: str, workflow_id: str, role: str, name: str, em
     return dict(rows[0])
 
 
+async def get_owner(owner_id: int) -> dict | None:
+    db = await get_db()
+    rows = await db.fetch("SELECT * FROM workflow_owners WHERE id = ?", (owner_id,))
+    return dict(rows[0]) if rows else None
+
+
 async def delete_owner(owner_id: int) -> bool:
     db = await get_db()
     res = await db.execute("DELETE FROM workflow_owners WHERE id = ?", (owner_id,))

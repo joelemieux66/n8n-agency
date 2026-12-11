@@ -42,7 +42,7 @@ def _span(span_id, attrs, start=None):
 def otel_open(monkeypatch):
     monkeypatch.setattr(settings, "agd_otel_enabled", True)
     monkeypatch.setattr(settings, "agd_otel_token", "")
-    monkeypatch.setattr(ingest, "_name_to_id", lambda: {"lab1": "inst-lab1"})
+    monkeypatch.setattr(ingest, "_name_to_id", lambda org_id="": {"lab1": "inst-lab1"})
 
 
 async def _post(client, payload):

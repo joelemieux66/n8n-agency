@@ -13,13 +13,17 @@ from backend.auth_gate import require_trusted_request
 from backend.config import get_active_instance_id, get_instance_by_id
 from backend.modules.alerts import constants as C
 from backend.modules.alerts import delivery, incidents, signing, store
-from backend.roles import require_role
+from backend.roles import require_install_org, require_role
 from backend.workspaces import current_workspace, in_scope, scope_filter, workspace_visible
 
 router = APIRouter(prefix="/api/alerts", tags=["alerts"])
 _READ = [Depends(require_trusted_request), Depends(require_role("viewer"))]
 _WRITE = [Depends(require_trusted_request), Depends(require_role("operator"))]
 _ADMIN = [Depends(require_trusted_request), Depends(require_role("admin"))]
+# Destinations, subscriptions and the catch-all carry no org and routing reads them for every org's alerts,
+# so only the install's own organization sees or changes them.
+_INSTALL_READ = [Depends(require_trusted_request), Depends(require_install_org("viewer"))]
+_INSTALL_ADMIN = [Depends(require_trusted_request), Depends(require_install_org("admin"))]
 
 
 class SettingsBody(BaseModel):
@@ -169,7 +173,11 @@ async def add_owner(instance_id: str, workflow_id: str, body: OwnerBody, workspa
 
 
 @router.delete("/owners/{owner_id}", dependencies=_WRITE)
-async def delete_owner(owner_id: int):
+async def delete_owner(owner_id: int, workspace: str = Depends(current_workspace)):
+    owner = await store.get_owner(owner_id)
+    if owner is None:
+        return {"removed": False}
+    _wf_in_scope(owner["instance_id"], workspace)
     return {"removed": await store.delete_owner(owner_id)}
 
 
@@ -195,7 +203,7 @@ async def _with_catch_all(dests: list[dict]) -> list[dict]:
     return out
 
 
-@router.get("/destinations", dependencies=_READ)
+@router.get("/destinations", dependencies=_INSTALL_READ)
 async def list_destinations():
     return {"destinations": await _with_catch_all(await store.list_destinations(with_config=True)),
             "types": list(C.DESTINATION_TYPES)}
@@ -210,7 +218,7 @@ def _egress_ok(url: str) -> None:
         raise HTTPException(status_code=422, detail=f"Egress to {store.host_of(url)} is refused: {type(exc).__name__}")
 
 
-@router.post("/destinations", dependencies=_ADMIN)
+@router.post("/destinations", dependencies=_INSTALL_ADMIN)
 async def create_destination(body: DestinationBody):
     if body.type not in C.DESTINATION_TYPES:
         raise HTTPException(status_code=400, detail=f"type must be one of {', '.join(C.DESTINATION_TYPES)}")
@@ -241,7 +249,7 @@ async def create_destination(body: DestinationBody):
     return out
 
 
-@router.put("/destinations/{dest_id}", dependencies=_ADMIN)
+@router.put("/destinations/{dest_id}", dependencies=_INSTALL_ADMIN)
 async def update_destination(dest_id: str, body: DestinationBody):
     dest = await store.get_destination(dest_id, with_config=True)
     if not dest:
@@ -267,7 +275,7 @@ async def update_destination(dest_id: str, body: DestinationBody):
     return _public({**updated, "config": new_config or config or {}})
 
 
-@router.post("/destinations/{dest_id}/rotate", dependencies=_ADMIN)
+@router.post("/destinations/{dest_id}/rotate", dependencies=_INSTALL_ADMIN)
 async def rotate(dest_id: str):
     dest = await store.get_destination(dest_id, with_config=True)
     if not dest:
@@ -285,7 +293,7 @@ async def rotate(dest_id: str):
     return {"secret": secret, "previous_valid_until": new_cfg["secret_previous_until"]}
 
 
-@router.post("/destinations/{dest_id}/test", dependencies=_ADMIN)
+@router.post("/destinations/{dest_id}/test", dependencies=_INSTALL_ADMIN)
 async def test_destination(dest_id: str):
     dest = await store.get_destination(dest_id, with_config=True)
     if not dest:
@@ -293,7 +301,7 @@ async def test_destination(dest_id: str):
     return {"test": await delivery.send_test(dest)}
 
 
-@router.delete("/destinations/{dest_id}", dependencies=_ADMIN)
+@router.delete("/destinations/{dest_id}", dependencies=_INSTALL_ADMIN)
 async def delete_destination(dest_id: str):
     removed = await store.delete_destination(dest_id)
     audit.record("alerts.destination.delete", destination_id=dest_id)
@@ -303,13 +311,13 @@ async def delete_destination(dest_id: str):
 # ── catch-all and watches ────────────────────────────────────────────────────
 
 
-@router.get("/catch-all", dependencies=_READ)
+@router.get("/catch-all", dependencies=_INSTALL_READ)
 async def get_catch_all():
     ids = await store.catch_all_destination_ids()
     return {"destination_ids": ids, "on": bool(ids)}
 
 
-@router.put("/catch-all", dependencies=_ADMIN)
+@router.put("/catch-all", dependencies=_INSTALL_ADMIN)
 async def put_catch_all(body: CatchAllBody):
     for did in body.destination_ids:
         if not await store.get_destination(did):
@@ -321,13 +329,13 @@ async def put_catch_all(body: CatchAllBody):
     return {"destination_ids": ids, "on": bool(ids)}
 
 
-@router.get("/subscriptions", dependencies=_READ)
+@router.get("/subscriptions", dependencies=_INSTALL_READ)
 async def list_subscriptions():
     subs = [s for s in await store.list_subscriptions() if s.get("scope_filter") != "unowned"]
     return {"subscriptions": subs}
 
 
-@router.post("/subscriptions", dependencies=_ADMIN)
+@router.post("/subscriptions", dependencies=_INSTALL_ADMIN)
 async def create_subscription(body: SubscriptionBody):
     if body.scope_type not in ("workflow", "instance", "workspace", "fleet"):
         raise HTTPException(status_code=400, detail="scope_type must be workflow, instance, workspace or fleet")
@@ -346,7 +354,7 @@ async def create_subscription(body: SubscriptionBody):
                                            body.min_severity, body.recoveries, body.frequency)
 
 
-@router.delete("/subscriptions/{sub_id}", dependencies=_ADMIN)
+@router.delete("/subscriptions/{sub_id}", dependencies=_INSTALL_ADMIN)
 async def delete_subscription(sub_id: int):
     return {"removed": await store.delete_subscription(sub_id)}
 
@@ -361,7 +369,7 @@ async def log(filter: str = "not_sent", page: int = 1, workspace: str = Depends(
     return await store.log_page(filter, max(1, page), scope_filter(workspace))
 
 
-@router.post("/deliver", dependencies=_ADMIN)
+@router.post("/deliver", dependencies=_INSTALL_ADMIN)
 async def deliver_now():
     """Run one delivery pass in this process; the leader tick does this on its own."""
     return await delivery.deliver_due()

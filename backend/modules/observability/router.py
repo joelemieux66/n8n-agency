@@ -63,6 +63,8 @@ async def _ingest_guard(request: Request) -> None:
     if org is None:
         raise HTTPException(status_code=401, detail="Invalid or missing OTel token")
     request.state.ingest_org = org
+    # A per-org token confines attribution to its org; the install token and open ingest do not.
+    request.state.ingest_org_scoped = ingest_tokens.supplied(request, "otel").startswith(ingest_tokens.PREFIX)
     limiter = _get_limiter()
     if limiter is not None:
         tok = ingest_tokens.supplied(request, "otel")
@@ -193,7 +195,9 @@ async def receive_traces(request: Request):
     export.forward(body, ctype, already_forwarded=export.FORWARDED_HEADER in request.headers)
 
     try:
-        await ingest.ingest_trace_request(req, org_id=getattr(request.state, "ingest_org", ""))
+        await ingest.ingest_trace_request(
+            req, org_id=getattr(request.state, "ingest_org", ""),
+            org_scoped=getattr(request.state, "ingest_org_scoped", False))
     except Exception as e:
         logger.exception("otel ingest failed: %s", e)
         return JSONResponse({"detail": "ingest failed"}, status_code=500)

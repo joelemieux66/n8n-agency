@@ -67,6 +67,8 @@ Org policy `mfa_required` (owner, fresh session, enrolled first): password sessi
 
 Workspace roles are `viewer`, `operator`, `admin`, set per workspace id or `*` for all. A member sees only the workspaces on the membership. Under the `all` view a member gets the lowest role across their entries. Invites carry an org role (not owner) and workspace roles. Removing a member revokes their sessions and disables their API keys.
 
+Some data has no org on it and is one dataset for the whole install: LLM Cost sources, snapshots, devices, settings and price overrides, and alert destinations, subscriptions and the catch-all. In local and cloud mode only members of the install's own organization (`default`) reach them, with their usual role; another org's owner gets 403. Attributed spend, model lifecycle and the price table are scoped per org and open to every org.
+
 ## API keys and ingest tokens
 
 Both are created under Settings › Organization by an owner or admin with a fresh session, stored as SHA-256 hashes, and shown once.
