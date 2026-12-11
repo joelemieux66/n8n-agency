@@ -50,8 +50,11 @@ the merge gate below are not enforced by GitHub: the gate is a script, so run it
    anything was pushed after the gate ran. Then fast-forward the local `main` (`git switch main && git pull --ff-only`).
    Don't merge with the GitHub button: it skips the gate.
 
-   The gate has one bypass, `--skip-review "<why>"`, which passes without a recorded review and prints the reason.
-   Use it only when you decide a PR needs no review, never as a shortcut past open findings.
+   The gate has two overrides, each taking a reason it prints:
+   - `--skip-review "<why>"` passes without a recorded review. Use it only when you decide a PR needs no review,
+     never as a shortcut past open findings.
+   - `--gate-change "<why>"` accepts that the PR changes the gate's own scripts while you run the gate from the PR
+     branch (see "Know the limits"). Read that diff first.
 
 ## Less often
 
