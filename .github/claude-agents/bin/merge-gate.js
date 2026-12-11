@@ -32,7 +32,8 @@ if (view.mergeable === "CONFLICTING") reasons.push("the PR has merge conflicts")
 else if (view.mergeable !== "MERGEABLE") reasons.push(`GitHub has not worked out whether the PR merges cleanly (${String(view.mergeable).toLowerCase()}): try again in a minute`);
 
 // The PR's diff, and the kit it is judged by: the base's when the PR changes the kit.
-const files = execFileSync("gh", ["pr", "diff", pr, "--repo", repo, "--name-only"], { encoding: "utf8" }).split("\n").filter(Boolean);
+// Every path the PR touches, with the old name of each renamed file, so a file moved out of the kit still counts.
+const files = [...new Set(execFileSync("gh", ["api", "--paginate", `repos/${repo}/pulls/${pr}/files`, "--jq", ".[] | .filename, (.previous_filename // empty)"], { encoding: "utf8" }).split("\n").filter(Boolean))];
 const R = require("./review-record.js");
 const kitChanged = files.some((f) => f.startsWith(".github/claude-agents/"));
 if (kitChanged) {
