@@ -1,4 +1,8 @@
-"""Feature switches: read for everyone, change for admins."""
+"""Feature switches: read for everyone, change for admins of the install's own org.
+
+The switches are install-wide (one state in config.json gates every org's routes), so in local and cloud mode an
+admin of another org cannot change them; edge mode has one org and keeps the plain admin role.
+"""
 
 from __future__ import annotations
 
@@ -9,11 +13,11 @@ from pydantic import BaseModel
 
 from backend import audit, features
 from backend.auth_gate import require_trusted_request
-from backend.roles import require_role
+from backend.roles import require_install_org, require_role
 
 router = APIRouter(prefix="/api/features", tags=["features"])
 _READ = [Depends(require_trusted_request), Depends(require_role("viewer"))]
-_ADMIN = [Depends(require_trusted_request), Depends(require_role("admin"))]
+_ADMIN = [Depends(require_trusted_request), Depends(require_install_org("admin"))]
 
 
 class FeaturesBody(BaseModel):

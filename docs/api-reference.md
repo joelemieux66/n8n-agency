@@ -511,7 +511,7 @@ Omitted: `GET /api/llm-cost/forwarder/{name}` (forwarder install scripts, tier `
 | `GET` | `/api/insights/consumption/summary` | viewer, scoped | Query `scope_type` (`instance`, `workspace`, `fleet`), `scope_id` |
 | `GET` | `/api/insights/consumption/trend` | viewer, scoped | Same query |
 | `GET` | `/api/insights/consumption/allowances` | viewer | Allowances |
-| `PUT` | `/api/insights/consumption/allowances/{scope_type}/{scope_id}` | operator | Body `{allowance_executions, period_start, period_days, baseline_successful?, baseline_as_of?}`. Audited |
+| `PUT` | `/api/insights/consumption/allowances/{scope_type}/{scope_id}` | operator | Body `{allowance_executions, period_start, period_days, baseline_successful?, baseline_as_of?}`. An instance or workspace must be in the caller's scope (404 otherwise); `fleet/all` is one row for the install and only the install's own org sets it (403). Audited |
 | `DELETE` | `/api/insights/consumption/allowances/{scope_type}/{scope_id}` | operator | Remove |
 | `POST` | `/api/insights/consumption/refresh` | operator | Refresh every instance |
 

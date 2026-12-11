@@ -119,6 +119,28 @@ def test_workflow_link_is_the_path_route():
     assert render.links(alert, "")["workflow"] is None
 
 
+@pytest.fixture(autouse=True)
+def _fake_hooks_resolve(request, monkeypatch):
+    """The Slack hook host here is made up and does not resolve, so the egress checks pass it; the real check is
+    exercised by test_slack_webhook_to_an_internal_address_is_refused."""
+    if request.node.get_closest_marker("real_egress"):
+        return
+    monkeypatch.setattr(ROUTER_MOD, "_egress_ok", lambda url: None)
+    monkeypatch.setattr(delivery, "_check_egress", lambda url: None)
+
+
+@pytest.mark.real_egress
+async def test_slack_webhook_to_an_internal_address_is_refused(client, admin):
+    for url in ("https://169.254.169.254/latest/meta-data", "http://hooks.slack.com/services/x"):
+        r = await client.post("/api/alerts/destinations", json={"type": "slack", "name": "x", "webhook_url": url})
+        assert r.status_code in (400, 422), r.text
+    d = await client.post("/api/alerts/destinations", json={"type": "discord", "name": "d", "channel": "c"})
+    assert d.status_code == 200, d.text
+    r = await client.put(f"/api/alerts/destinations/{d.json()['id']}",
+                         json={"type": "discord", "name": "", "webhook_url": "https://169.254.169.254/x"})
+    assert r.status_code == 422, r.text
+
+
 async def _slack_dest(client, name="ops", url=SLACK_HOOK):
     r = await client.post("/api/alerts/destinations", json={"type": "slack", "name": name, "webhook_url": url})
     assert r.status_code == 200, r.text

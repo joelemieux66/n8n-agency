@@ -97,6 +97,7 @@ module_api_version = "0.6.0"
 asyncio_mode = "auto"
 testpaths = ["tests"]
 norecursedirs = ["backend", "frontend", "data", "build", "node_modules", "modules"]
+markers = ["real_egress: run the real egress address check instead of the test stub"]
 
 [tool.ruff]
 target-version = "py311"

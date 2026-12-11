@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### Security, 2026-12-11 (scan follow-ups)
+- **Feature switches** are install-wide, so changing them now needs an admin of the install's own org (`require_install_org("admin")`); edge mode keeps the plain admin role.
+- **Consumption allowances:** an instance allowance can be set, removed or listed only for an instance in the caller's scope; the `fleet/all` allowance is the install org's alone, and another org's fleet meter has no allowance.
+- **Alerts:** a Slack or Discord incoming webhook URL is checked by the egress guard on create and on every update (update accepted `http://` and any address), and is posted through the guarded client without redirects.
+
 ### Fixed, 2026-12-11
 - **Leader loops no longer hold pool connections.** Each of the seven leader-elected loops (reliability, consumption, alerts, queues, LLM pull, template drift, the LLM Cost poller) kept one of the pool's 10 connections for its advisory lock, and a failed lock attempt leaked one. The lock now lives on a connection of its own (`jobs.AdvisoryLock`), a failed attempt closes it, and a lock whose connection died drops leadership instead of ticking on beside a new leader.
 - **Export all and Download backup read every workflow.** They followed one page (250) and turned an n8n error into an empty backup that looked successful. They now follow n8n's cursor, and a refused or unreachable n8n is a 502.

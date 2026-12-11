@@ -111,7 +111,8 @@ async def _send_slack(dest: Optional[dict], payload: dict) -> None:
         body = {"text": payload.get("text") or payload.get("title") or ""}
         if payload.get("blocks"):
             body["blocks"] = payload["blocks"]
-        async with httpx.AsyncClient(timeout=15) as client:
+        _check_egress(webhook_url)
+        async with guarded_client(timeout=15, follow_redirects=False) as client:
             r = await client.post(webhook_url, json=body)
         if r.status_code == 410:
             raise Gone()
@@ -136,7 +137,8 @@ async def _send_discord(dest: dict, payload: dict) -> None:
     webhook_url = cfg.get("webhook_url") or ""
     text = payload.get("text") or payload.get("title") or ""
     if webhook_url:
-        async with httpx.AsyncClient(timeout=15) as client:
+        _check_egress(webhook_url)
+        async with guarded_client(timeout=15, follow_redirects=False) as client:
             r = await client.post(webhook_url, json={"content": text[:1900]})
         if r.status_code == 410:
             raise Gone()

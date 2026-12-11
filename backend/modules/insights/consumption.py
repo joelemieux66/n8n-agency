@@ -522,9 +522,11 @@ def _scoped_snapshots(snapshots: list[dict], buckets: list[dict], scope_anchor: 
     return out
 
 
-async def summary(scope_type: str, scope_id: str, visible: Optional[list[str]]) -> dict:
+async def summary(scope_type: str, scope_id: str, visible: Optional[list[str]], fleet_allowance: bool = True) -> dict:
+    """`fleet_allowance=False`: the caller is not in the install's org, so the install-wide fleet allowance is
+    not theirs and their fleet meter has none."""
     ids = _scope_instances(scope_type, scope_id, visible)
-    allowance = await get_allowance(scope_type, scope_id)
+    allowance = await get_allowance(scope_type, scope_id) if fleet_allowance or scope_type != "fleet" else None
     now = _now()
     buckets = await list_buckets(ids, now - 400 * DAY)
     snapshots = _scoped_snapshots(await list_snapshots(ids), buckets, _anchor(allowance, now))
@@ -536,9 +538,11 @@ async def summary(scope_type: str, scope_id: str, visible: Optional[list[str]]) 
             "now": now, "estimate": True, **result}
 
 
-async def trend(scope_type: str, scope_id: str, visible: Optional[list[str]]) -> dict:
+async def trend(scope_type: str, scope_id: str, visible: Optional[list[str]], fleet_allowance: bool = True) -> dict:
+    """`fleet_allowance=False`: the caller is not in the install's org, so the install-wide fleet allowance is
+    not theirs and their fleet meter has none."""
     ids = _scope_instances(scope_type, scope_id, visible)
-    allowance = await get_allowance(scope_type, scope_id)
+    allowance = await get_allowance(scope_type, scope_id) if fleet_allowance or scope_type != "fleet" else None
     now = _now()
     since = int(allowance["period_start"]) if allowance else now - DEFAULT_METER_WINDOW_DAYS * DAY
     buckets = await list_buckets(ids, since)

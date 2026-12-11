@@ -218,6 +218,14 @@ def _egress_ok(url: str) -> None:
         raise HTTPException(status_code=422, detail=f"Egress to {store.host_of(url)} is refused: {type(exc).__name__}")
 
 
+def _webhook_url_ok(url: str) -> None:
+    """A Slack or Discord incoming webhook: https, to an address the egress guard allows (never cloud metadata or
+    an internal service), on create and on every update."""
+    if not url.startswith("https://"):
+        raise HTTPException(status_code=400, detail="webhook_url must be https")
+    _egress_ok(url)
+
+
 @router.post("/destinations", dependencies=_INSTALL_ADMIN)
 async def create_destination(body: DestinationBody):
     if body.type not in C.DESTINATION_TYPES:
@@ -234,8 +242,7 @@ async def create_destination(body: DestinationBody):
         config = {"url": body.url, "secret": secret}
     else:
         if body.webhook_url:
-            if not body.webhook_url.startswith("https://"):
-                raise HTTPException(status_code=400, detail="webhook_url must be https")
+            _webhook_url_ok(body.webhook_url)
             config["webhook_url"] = body.webhook_url
         if body.channel:
             config["channel"] = body.channel
@@ -264,6 +271,7 @@ async def update_destination(dest_id: str, body: DestinationBody):
     elif dest["type"] != "webhook" and (body.webhook_url or body.channel):
         new_config = {**(config or {})}
         if body.webhook_url:
+            _webhook_url_ok(body.webhook_url)
             new_config["webhook_url"] = body.webhook_url
         if body.channel:
             new_config["channel"] = body.channel

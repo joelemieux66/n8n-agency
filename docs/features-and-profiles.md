@@ -6,7 +6,7 @@ Feature switches decide which surfaces an installation shows and serves. A profi
 
 ## Turning features on and off
 
-Settings, Features. Everyone with viewer access can read the page; only an admin can change it.
+Settings, Features. Everyone with viewer access can read the page; only an admin can change it. The switches are install-wide, so in local and cloud mode that means an admin of the install's own organization: another org's owner gets 403.
 
 1. Pick a profile. With no profile chosen, everything is on.
 2. Flip single features under Operate, Build and Admin. A flip that differs from the profile is stored as an override and shows **overridden · reset**. Flipping back to the profile's value removes the override.
